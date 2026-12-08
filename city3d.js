@@ -1642,13 +1642,15 @@ export async function mount(root) {
   nightThings.forEach(([g]) => world.add(g));
   const lampBulbs = kits.lamp.material, bulbDay = new T.Color(0xded6c2), bulbNight = new T.Color(0xffe2a0).multiplyScalar(1.7);
 
-  let hour = 10, goalHour = 10, auto = false, moving = true, follow = 4, shown = "", skyCss = "", shadowAt = new T.Vector3(), shadowWait = 0;
+  /* the page keeps the one clock (atmos.js); the island follows it */
+  const atmos = window.SSAtmos;
+  let hour = atmos ? atmos.hour : 10, goalHour = hour, auto = false, moving = true, follow = 4, shown = "", skyCss = "", shadowAt = new T.Vector3(), shadowWait = 0;
   const presence = (from, to, h) => T.MathUtils.smoothstep(h, from - 0.12, from + 0.12) * (1 - T.MathUtils.smoothstep(h, to - 0.12, to + 0.12));
   const announce = () => {
     const text = clockText(hour);
     if (text === shown) return;
     shown = text;
-    root.dispatchEvent(new CustomEvent("city:time", { detail: { clock: text, phase: phaseName(hour), place: placeOf(hour), auto } }));
+    root.dispatchEvent(new CustomEvent("city:time", { detail: { clock: text, phase: phaseName(hour), place: placeOf(hour), auto: atmos ? atmos.auto : auto, hour } }));
   };
   const applyDay = dt => {
     sample(hour, day);
@@ -1696,6 +1698,7 @@ export async function mount(root) {
     announce();
   };
   const passTime = dt => {
+    if (atmos) { hour = goalHour = atmos.hour; return; }
     if (auto) {
       /* the day takes about a minute and a half, and the small hours pass quickly */
       goalHour += dt * (goalHour < 24 ? 18.5 / 95 : 5.5 / 8);
@@ -1705,8 +1708,9 @@ export async function mount(root) {
     hour += (goalHour - hour) * (1 - Math.exp(-dt * follow));
     if (Math.abs(goalHour - hour) < 0.002) hour = goalHour;
   };
-  const setHour = (h, speed = 5) => { auto = false; goalHour = h; follow = speed; shown = ""; };
+  const setHour = (h, speed = 5) => { if (atmos) return atmos.setHour(h, speed); auto = false; goalHour = h; follow = speed; shown = ""; };
   root.cityTime = u => setHour(hourAt(u));
+  if (atmos) root.cityAuto = () => atmos.toggleAuto(); else
   root.cityAuto = () => {
     auto = !auto;
     if (auto) goalHour = hour = wrap(hour);
@@ -1731,7 +1735,7 @@ export async function mount(root) {
     time.value = t;
 
     if (mouse && !(down && down.moved)) select(pick(mouse));
-    if (stirred && !auto && mouse && !down && !closer && active < 0 && !diving) {
+    if (stirred && !(atmos ? atmos.auto : auto) && mouse && !down && !closer && active < 0 && !diving) {
       const box = canvas.getBoundingClientRect();
       setHour(hourAt(T.MathUtils.clamp((mouse.clientX - box.left) / box.width * 1.1 - 0.05, 0, 1)), 2.2);
     }
@@ -1821,6 +1825,6 @@ export async function mount(root) {
 
   if (window.__CITY_TEST) root.city = {
     step: frame, renderer, camera, select, enter, leave, buildings, people, kids, ball, signGroup, world, view,
-    get ball_state() { return ballState; }, setHour: h => { auto = false; hour = goalHour = h; shown = ""; renderer.shadowMap.needsUpdate = true; shadowAt.set(0, 0, 0); }, get hour() { return hour; }, get clock() { return clock; }, sky, couple, holdPoint, pan: v => { panGoal = pan = v; }
+    get ball_state() { return ballState; }, setHour: h => { if (atmos) atmos.jump(h); auto = false; hour = goalHour = h; shown = ""; renderer.shadowMap.needsUpdate = true; shadowAt.set(0, 0, 0); }, get hour() { return hour; }, get clock() { return clock; }, sky, couple, holdPoint, pan: v => { panGoal = pan = v; }
   };
 }
