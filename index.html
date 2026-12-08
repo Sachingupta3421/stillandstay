@@ -515,6 +515,7 @@ footer{font-size:.96rem}
 
   <section class="contact wrap" id="contact" aria-labelledby="h-contact">
     <p class="eyebrow">Let’s talk</p>
+    <div id="hairline-fig" style="width:min(420px,80vw);margin:24px auto 0;--hairline-plate:#FFFFFF;--hairline-hi:#A2865A;--hairline-edge:#1E2B47"></div>
     <h2 id="h-contact" style="margin-top:18px">Tell me about your <em>place.</em></h2>
     <div class="contact-grid">
       <div>
@@ -704,6 +705,14 @@ footer{font-size:.96rem}
     const sel=()=>{const r=document.createRange();r.selectNodeContents(document.getElementById('email'));const s=getSelection();s.removeAllRanges();s.addRange(r);cb.textContent='Selected';};
     try{navigator.clipboard.writeText(t).then(ok,sel);}catch(e){sel();}});
 })();
+</script>
+<script type="module">
+  import { terrain } from "./hairline.js";
+  const el = document.getElementById("hairline-fig");
+  let n = el; let bg = "";
+  while (n && (!bg || bg === "rgba(0, 0, 0, 0)")) { bg = getComputedStyle(n).backgroundColor; n = n.parentElement; }
+  if (bg && bg !== "rgba(0, 0, 0, 0)") el.style.setProperty("--hairline-plate", bg);
+  terrain(el, { play: !matchMedia("(prefers-reduced-motion: reduce)").matches, theme: "light", label: "Decorative landscape of pillars" });
 </script>
 </body>
 </html>
