@@ -452,7 +452,16 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
         root.dispatchEvent(new CustomEvent("studio:select",{detail:{i,from,title:b.textContent.trim()}}));
       };
       root.studioGo=()=>go.click();
-      buttons.forEach((b,i)=>b.addEventListener("click",()=>root.studioSelect(i,"list")));
+      /* on phones the scene sits above the cards, so a tap glides back up to it */
+      const stage=root.querySelector(".studio-stage");
+      const reveal=()=>{
+        if(root.classList.contains("no3d")||!matchMedia("(max-width:620px),(max-height:520px)").matches)return;
+        const r=stage.getBoundingClientRect();
+        if(r.top>=80&&r.bottom<=innerHeight)return;
+        stage.style.scrollMarginTop="100px";
+        stage.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+      };
+      buttons.forEach((b,i)=>b.addEventListener("click",()=>{root.studioSelect(i,"list");reveal();}));
       const off=()=>root.classList.add("no3d");
       if((navigator.connection&&navigator.connection.saveData)||(navigator.deviceMemory&&navigator.deviceMemory<2))return off();
       const load=()=>import("./studio3d.js?v=1").then(m=>m.mount(root)).catch(e=>{console.warn("Studio scene unavailable",e);off();});
