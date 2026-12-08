@@ -88,9 +88,9 @@ nav .enq{border:1px solid currentColor;padding:6px 18px;opacity:1}
 .facts strong{display:block;font-weight:400;font-size:.98rem;color:var(--ink);margin-top:4px}
 
 /* selected frames row */
-.frames{padding-block:0 clamp(80px,10vw,140px)}
+.frames{padding-block:0 clamp(72px,9vw,128px)}
 .row-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:28px;flex-wrap:wrap}
-.row-head h2{font-size:clamp(1.8rem,3.4vw,2.8rem)}
+.row-head h2{font-size:clamp(2.1rem,4.2vw,3.5rem)}
 .ctrl{display:flex;gap:10px}
 .ctrl button{width:48px;height:48px;border:1px solid var(--hair);background:var(--white);cursor:pointer;font-size:1.05rem;transition:border-color .3s}
 .ctrl button:hover{border-color:var(--ink)}
@@ -106,9 +106,9 @@ nav .enq{border:1px solid currentColor;padding:6px 18px;opacity:1}
 .frame .eyebrow{font-size:.66rem}
 
 /* work index */
-.work{background:var(--linen);padding-block:clamp(80px,10vw,140px)}
+.work{background:var(--linen);padding-block:clamp(72px,9vw,128px)}
 .work-head{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:36px}
-.work-head h2{font-size:clamp(2.2rem,5vw,4rem)}
+.work-head h2{font-size:clamp(2.1rem,4.2vw,3.5rem)}
 .filters{display:flex;gap:8px;flex-wrap:wrap}
 .filters button{border:1px solid #d9d5cc;background:transparent;padding:7px 16px;cursor:pointer;font-size:.88rem;letter-spacing:.02em;transition:all .3s}
 .filters button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -123,7 +123,7 @@ nav .enq{border:1px solid currentColor;padding:6px 18px;opacity:1}
 .card[hidden]{display:none}
 
 /* the details: glass feature */
-.details{padding-block:clamp(90px,12vw,170px)}
+.details{padding-block:clamp(72px,9vw,128px)}
 .details-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(32px,7vw,110px);align-items:center}
 .zoomable{display:block;border:0;padding:0;background:var(--linen);cursor:zoom-in;overflow:hidden;width:100%}
 .zoomable img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1.6s var(--ease)}
@@ -131,15 +131,15 @@ nav .enq{border:1px solid currentColor;padding:6px 18px;opacity:1}
 .details-hero{margin:0}
 .details-hero .zoomable{aspect-ratio:4/5}
 .details-hero figcaption{margin-top:12px;font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--grey)}
-.details-copy h2{font-size:clamp(2.2rem,4.6vw,4rem)}
+.details-copy h2{font-size:clamp(2.1rem,4.2vw,3.5rem)}
 .details-copy h2 em{font-style:italic;color:var(--brass)}
 .details-copy .lede{color:var(--grey);margin-top:24px;max-width:46ch;font-size:1.06rem}
 .details-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:40px}
 .details-row .zoomable{aspect-ratio:3/4}
 
 /* hour by hour */
-.hours{background:var(--linen);padding-block:clamp(80px,10vw,140px)}
-.hours-head h2{font-size:clamp(2rem,4vw,3.4rem);max-width:20ch}
+.hours{background:var(--linen);padding-block:clamp(72px,9vw,128px)}
+.hours-head h2{font-size:clamp(2.1rem,4.2vw,3.5rem);max-width:20ch}
 .hours-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(28px,6vw,90px);margin-top:clamp(36px,5vw,60px);align-items:start}
 .hours-stage{position:sticky;top:calc(env(safe-area-inset-top,0px) + 96px);aspect-ratio:4/5;max-height:calc(100vh - 140px);width:100%;overflow:hidden;background:#e9e6e0}
 .hours-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.06);transition:opacity 1.2s var(--ease),transform 6s var(--ease)}
@@ -161,20 +161,20 @@ nav .enq{border:1px solid currentColor;padding:6px 18px;opacity:1}
 .statement-copy .hello{font-family:var(--display);font-size:1.6rem;color:var(--ink)}
 
 /* story */
-.story{padding-block:clamp(40px,6vw,90px) clamp(80px,10vw,140px)}
+.story{padding-block:clamp(40px,6vw,88px) clamp(72px,9vw,128px)}
 .story-grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(32px,7vw,110px);align-items:center}
 .story-img{margin:0;aspect-ratio:4/5;overflow:hidden;background:var(--linen)}
 .story-img img{width:100%;height:100%;object-fit:cover;display:block}
-.story-copy h2{font-size:clamp(2.2rem,4.6vw,4rem)}
+.story-copy h2{font-size:clamp(2.1rem,4.2vw,3.5rem)}
 .story-copy h2 em{font-style:italic;color:var(--brass)}
 .story-copy p{color:var(--grey);max-width:56ch;font-size:1.06rem;margin-top:18px}
 .story-copy blockquote{margin:30px 0 0;padding-left:22px;border-left:2px solid var(--brass);font-family:var(--display);font-style:italic;font-size:clamp(1.35rem,2.2vw,1.8rem);line-height:1.35;color:var(--ink);max-width:30ch}
 .story-copy .sign{font-size:.85rem;letter-spacing:.14em;text-transform:uppercase;color:var(--grey);margin-top:16px}
 
 /* approach */
-.approach{padding-block:clamp(80px,10vw,140px)}
+.approach{padding-block:clamp(72px,9vw,128px)}
 .approach-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:end;margin-bottom:clamp(36px,5vw,60px)}
-.approach-head h2{font-size:clamp(2rem,4.2vw,3.6rem)}
+.approach-head h2{font-size:clamp(2.1rem,4.2vw,3.5rem)}
 .approach-head h2 em{font-style:italic;color:var(--brass)}
 .approach-head p{color:var(--grey);max-width:50ch}
 .approach-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
@@ -187,15 +187,15 @@ nav .enq{border:1px solid currentColor;padding:6px 18px;opacity:1}
 .offer p:not(.eyebrow){color:var(--grey);max-width:52ch}
 .offer .cta{margin-top:0}
 .offer-actions{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
-.offer-launch{margin-top:16px;background:var(--white);border:1px solid var(--hair)}
+.offer-launch{margin-top:24px;background:var(--white);border:1px solid var(--hair)}
 
 /* services */
 .svc-groups{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px)}
 .svc-group{font-size:.78rem;letter-spacing:.22em;text-transform:uppercase;font-family:var(--body);font-weight:500;color:var(--ink);margin-bottom:6px}
 .svc-groups .svc{grid-template-columns:minmax(0,1fr)}
-.services{background:var(--linen);padding-block:clamp(80px,10vw,140px)}
+.services{background:var(--linen);padding-block:clamp(72px,9vw,128px)}
 .svc-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;margin-bottom:40px;align-items:end}
-.svc-head h2{font-size:clamp(2rem,4vw,3.4rem)}
+.svc-head h2{font-size:clamp(2.1rem,4.2vw,3.5rem)}
 .svc-head p{color:var(--grey);max-width:50ch}
 .svc{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(20px,3vw,48px)}
 .svc li{display:grid;grid-template-columns:2.6rem minmax(0,1fr);column-gap:10px}
@@ -208,13 +208,26 @@ nav .enq{border:1px solid currentColor;padding:6px 18px;opacity:1}
 .svc p{color:var(--grey);font-size:.96rem}
 
 /* contact */
-.contact{padding-block:clamp(90px,12vw,160px) clamp(40px,6vw,70px)}
+.contact{padding-block:clamp(72px,9vw,128px) clamp(48px,6vw,72px)}
 .contact h2{font-size:clamp(2.6rem,7vw,6.2rem);max-width:12ch}
 .contact h2 em{font-style:italic;color:var(--brass)}
 .contact-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(32px,6vw,90px);margin-top:clamp(40px,6vw,64px);align-items:start}
 .contact .lede{color:var(--grey);max-width:44ch}
 .cta{display:inline-flex;align-items:center;gap:12px;margin-top:28px;background:var(--navy);color:#fff;text-decoration:none;padding:15px 26px;font-size:.95rem;letter-spacing:.04em;transition:background .3s}
 .cta:hover{background:var(--ink)}
+.enquiry{margin-top:clamp(48px,7vw,80px);border-top:1px solid var(--hair);padding-top:40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px}
+.enquiry h3,.enquiry .full{grid-column:1/-1}
+.enquiry h3{font-family:var(--display);font-size:clamp(1.8rem,4vw,2.6rem);font-weight:400;margin:0}
+.enquiry label{display:grid;gap:6px;color:var(--grey)}
+.enquiry input,.enquiry textarea{font:inherit;font-size:1.05rem;color:var(--ink);background:#fff;border:1px solid var(--hair);border-radius:0;padding:13px 14px;width:100%;box-sizing:border-box}
+.enquiry textarea{min-height:140px;resize:vertical}
+.enquiry .note{color:var(--grey);font-size:.95rem}
+.enquiry input:focus,.enquiry textarea:focus{outline:2px solid var(--navy);outline-offset:1px}
+.enquiry-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.enquiry .cta{margin-top:0;border:0;font-family:inherit;cursor:pointer}
+.enquiry .alt{background:none;color:var(--navy);border:1px solid var(--navy)}
+.enquiry .alt:hover{background:var(--linen)}
+@media (max-width:640px){.enquiry{grid-template-columns:minmax(0,1fr)}}
 .rows{display:grid}
 .row{display:grid;gap:2px;padding-block:16px;border-top:1px solid var(--hair)}
 .row .v{font-family:var(--display);font-size:1.4rem;text-decoration:none;overflow-wrap:anywhere;user-select:all}
@@ -328,6 +341,7 @@ footer{font-size:.96rem}
 .case-intro .tags{font-size:1.02rem}
 .spec dt{font-size:.8rem}
 .film-badge{font-size:.78rem}
+p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
 </style>
 </head>
 <body>
@@ -528,6 +542,17 @@ footer{font-size:.96rem}
         <div class="row"><span class="eyebrow">Instagram · films &amp; reels</span><a class="v" href="https://www.instagram.com/nomad.aawara/" target="_blank" rel="noopener">@nomad.aawara</a></div>
       </div>
     </div>
+    <form class="enquiry" id="enquiry">
+      <h3>Tell us what you need</h3>
+      <label>Your name<input name="name" autocomplete="name" required></label>
+      <label>Property name and location<input name="property" autocomplete="organization"></label>
+      <label class="full">What do you need?<textarea name="need" required placeholder="Photos, films, reels, a new website listing..."></textarea></label>
+      <div class="full enquiry-actions">
+        <button class="cta" type="submit" value="whatsapp">Send on WhatsApp <span aria-hidden="true">→</span></button>
+        <button class="cta alt" type="submit" value="email">Send by email</button>
+      </div>
+      <p class="full note">This opens your WhatsApp or email app with the message ready to send.</p>
+    </form>
   </section>
 </main>
 
@@ -558,6 +583,15 @@ footer{font-size:.96rem}
   </div>
 </dialog>
 
+<script>
+document.getElementById('enquiry').addEventListener('submit',function(e){
+  e.preventDefault();
+  var f=e.target, via=e.submitter&&e.submitter.value;
+  var text='Hi Sachin,\n\nName: '+f.elements.name.value.trim()+'\nProperty: '+(f.elements.property.value.trim()||'-')+'\n\n'+f.elements.need.value.trim();
+  if(via==='email') location.href='mailto:sachin@stillandstay.in?subject='+encodeURIComponent('Website enquiry')+'&body='+encodeURIComponent(text);
+  else window.open('https://wa.me/918779666356?text='+encodeURIComponent(text),'_blank','noopener');
+});
+</script>
 <script src="motion.min.js"></script>
 <script>
 (function(){
