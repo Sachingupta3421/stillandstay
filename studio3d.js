@@ -726,7 +726,7 @@ export async function mount(root) {
     history.pushState({ work: i }, "");
     loop();
     try {
-      const [module] = await Promise.all([import("./interiors.js?v=1"), new Promise(done => setTimeout(done, calm ? 0 : 1300))]);
+      const [module] = await Promise.all([import("./interiors.js?v=2"), new Promise(done => setTimeout(done, calm ? 0 : 240))]);
       if (!busy || !history.state || history.state.work !== i) return;
       inside = module.open({ renderer, env: scene.environment, calm }, i, "How the work happens", "Still & Stay", onClose, work);
       if (window.__CITY_TEST) root.interior = inside;
@@ -749,7 +749,7 @@ export async function mount(root) {
     const t = clock, k = calm ? 1 : 1 - Math.exp(-dt * 6);
     yaw += (yawGoal - yaw) * k;
     pan += (panGoal - pan) * k;
-    if (diving) { dive = calm ? 1 : Math.min(1, dive + dt / 1.4); if (dive === 1) diving = 0; }
+    if (diving) { dive = calm ? 1 : Math.min(1, dive + dt / 0.28); if (dive === 1) diving = 0; }
     aim();
 
     drone.position.set(Math.cos(t * 0.26) * 2.6, 3.5 + Math.sin(t * 1.3) * 0.08, -1.5 + Math.sin(t * 0.26) * 0.8);

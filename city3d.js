@@ -27,7 +27,7 @@ export async function mount(root) {
   const label = root.querySelector(".city-label");
   /* the sign is painted on a canvas, so the page fonts must be ready first */
   try {
-    await Promise.all([document.fonts.load('400 120px "Bodoni Moda"'), document.fonts.load('400 60px "Jost"')]);
+    await Promise.race([Promise.all([document.fonts.load('400 120px "Bodoni Moda"'), document.fonts.load('400 60px "Jost"')]), new Promise(done => setTimeout(done, 600))]);
   } catch (e) { /* fall back to a serif */ }
 
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
@@ -1360,7 +1360,7 @@ export async function mount(root) {
     history.pushState({ inside: i }, "");
     try {
       root.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
-      const [module] = await Promise.all([import("./interiors.js?v=1"), new Promise(done => setTimeout(done, calm ? 0 : 1500))]);
+      const [module] = await Promise.all([import("./interiors.js?v=2"), new Promise(done => setTimeout(done, calm ? 0 : 260))]);
       /* the visitor may have pressed Back while it was loading */
       if (!busy || !history.state || history.state.inside !== i) return;
       inside = module.open(kit, i, b.name, b.type, onClose);
@@ -1415,7 +1415,7 @@ export async function mount(root) {
     tiltX += (mx - tiltX) * k * 0.35;
     tiltY += (my - tiltY) * k * 0.35;
     if (diving) {
-      dive = calm ? (diving > 0 ? 1 : 0) : T.MathUtils.clamp(dive + diving * dt / 1.6, 0, 1);
+      dive = calm ? (diving > 0 ? 1 : 0) : T.MathUtils.clamp(dive + diving * dt / 0.3, 0, 1);
       if (dive === (diving > 0 ? 1 : 0)) { if (diving < 0) select(-1); diving = 0; }
     }
     aim();
@@ -1473,6 +1473,8 @@ export async function mount(root) {
     loop();
   }).observe(root);
   root.classList.add("ready");
+  /* fetch the interior code while the browser is quiet, so the first step inside is instant; nothing is built until then */
+  setTimeout(() => import("./interiors.js?v=2").catch(() => {}), 1500);
 
   if (window.__CITY_TEST) root.city = {
     step: frame, renderer, camera, select, enter, leave, buildings, people, kids, ball, signGroup, world, view,
