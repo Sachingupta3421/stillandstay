@@ -1,5 +1,6 @@
 /* Still & Stay: a living coastal hospitality destination (three.js, no other assets) */
 import * as T from "./three.module.js";
+import { sample, makeState, createSky, clockText, phaseName, hourAt, placeOf, wrap } from "./daylight.js?v=1";
 
 /* ---- Edit property names and categories here ----
    name, category, architecture style, x, z, turn (radians) */
@@ -31,7 +32,8 @@ export async function mount(root) {
   } catch (e) { /* fall back to a serif */ }
 
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  const small = Math.min(innerWidth, innerHeight) < 620;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 1.75));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -45,6 +47,10 @@ export async function mount(root) {
   scene.fog = new T.Fog(0xf1efe8, 96, 142);
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 220);
   const time = { value: 0 };
+  /* the hour of the day drives everything that follows; the animation clock is separate and never stops for it */
+  const day = sample(10, makeState());
+  const sky = createSky();
+  const seaLight = { uGlint: { value: new T.Color() }, uGlintX: { value: 0 }, uFlash: { value: new T.Color() }, uFlashX: { value: 0 } };
 
   /* a small painted sky gives glass and water something soft to reflect */
   {
@@ -63,19 +69,21 @@ export async function mount(root) {
     pm.dispose();
     scene.environmentIntensity = 0.34;
   }
-  scene.add(new T.HemisphereLight(0xdde9f8, 0x8f7a54, 0.85));
+  const hemi = new T.HemisphereLight(0xdde9f8, 0x8f7a54, 0.85);
+  scene.add(hemi);
   const sun = new T.DirectionalLight(0xffe4b8, 2.6);
   sun.position.set(-18, 24, 14);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
   sun.shadow.radius = 5;
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 17, bottom: -17, near: 4, far: 70 });
+  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 20, bottom: -20, near: 2, far: 90 });
   scene.add(sun);
 
   const world = new T.Group();
   scene.add(world);
+  let signFace;
 
   /* ---------- helpers ---------- */
   let seed = 11;
@@ -226,6 +234,7 @@ export async function mount(root) {
     sea.envMapIntensity = 1.5;
     sea.onBeforeCompile = s => {
       s.uniforms.uTime = time;
+      Object.assign(s.uniforms, seaLight);
       s.vertexShader = s.vertexShader
         .replace("#include <common>", `#include <common>
           uniform float uTime; varying vec3 vP; varying float vD; ${SHORE_GLSL}
@@ -239,7 +248,7 @@ export async function mount(root) {
           vP=transformed; vD=position.z-shoreZ(position.x);`);
       s.fragmentShader = s.fragmentShader
         .replace("#include <common>", `#include <common>
-          uniform float uTime; varying vec3 vP; varying float vD;
+          uniform float uTime, uGlintX, uFlashX; uniform vec3 uGlint, uFlash; varying vec3 vP; varying float vD;
           float hh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
           float nz(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
             return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}`)
@@ -262,7 +271,12 @@ export async function mount(root) {
           float glint=pow(nz(vP.xz*7.+vec2(uTime*0.5,uTime*0.3))*nz(vP.xz*11.-uTime*0.4),5.)*smoothstep(0.8,2.5,vD);
           float foam=clamp(edge+crest,0.,1.);
           diffuseColor.rgb=mix(w,vec3(0.96,0.97,0.95),foam)+glint*1.6;
-          diffuseColor.a=mix(0.62,1.0,smoothstep(0.0,0.9,d))+foam*0.4;`);
+          diffuseColor.a=mix(0.62,1.0,smoothstep(0.0,0.9,d))+foam*0.4;`)
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+          float spark=smoothstep(0.52,0.82,nz(vP.xz*vec2(2.6,8.)+vec2(uTime*0.6,-uTime*0.5))*0.6+nz(vP.xz*vec2(6.,17.)-uTime*0.7)*0.4);
+          float wide=0.7+vD*0.55;
+          float lane=exp(-pow((vP.x-uGlintX)/wide,2.)), burst=exp(-pow((vP.x-uFlashX)/(wide*1.8),2.));
+          totalEmissiveRadiance+=(uGlint*lane+uFlash*burst)*(spark+0.06)*smoothstep(0.05,0.9,vD);`);
     };
     const m = new T.Mesh(geo, sea);
     m.receiveShadow = true;
@@ -279,6 +293,10 @@ export async function mount(root) {
     }
   }, true);
   const waterMat = std(0x55b3b4, { map: ripple, roughness: 0.1, metalness: 0.15 });
+  const poolMat = waterMat.clone();
+  poolMat.emissive.setHex(0x2fc4d4);
+  poolMat.emissiveIntensity = 0;
+  const poolSpots = [];
   const ribbon = (curve, width, y, material, steps = 90, yAt) => {
     const pos = [], uv = [], idx = [];
     for (let i = 0; i <= steps; i++) {
@@ -351,7 +369,8 @@ export async function mount(root) {
       g.fillStyle = "#f4ead4";
       g.fillText("stillandstay.in", w / 2, 380);
     });
-    const face = new T.Mesh(new T.PlaneGeometry(6, 1.75), new T.MeshBasicMaterial({ map: art, toneMapped: false, fog: false }));
+    signFace = new T.MeshBasicMaterial({ map: art, toneMapped: false, fog: false });
+    const face = new T.Mesh(new T.PlaneGeometry(6, 1.75), signFace);
     face.position.set(0, 1.16, 0.13);
     const stone = new T.Mesh(new T.BoxGeometry(6.22, 1.97, 0.22), MAT.brass);
     stone.position.y = 1.16;
@@ -569,7 +588,8 @@ export async function mount(root) {
     };
     const pool = (w, d, px, pz, py = 0) => {
       box(MAT.stone, w + 0.34, 0.07, d + 0.34, px, py, pz);
-      box(waterMat, w, 0.022, d, px, py + 0.065, pz);
+      box(poolMat, w, 0.022, d, px, py + 0.065, pz);
+      const [gx, gz] = local(px, pz); poolSpots.push([gx, py + 0.1, gz, Math.max(w, d)]);
     };
     const pergola = (w, d, px, py, pz) => {
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(MAT.wood, 0.045, 0.42, 0.045, px + sx * w / 2, py, pz + sz * d / 2);
@@ -837,9 +857,11 @@ export async function mount(root) {
   const CLOTH = [0xf4f0e8, 0x2f5f7a, 0xc4694a, 0x7f9a7a, 0xd9b36a, 0x3c4456, 0xe7a9a0, 0x5c8f93, 0xa8485a];
   const PANTS = [0x3a4358, 0xd8c9a8, 0x4f5461, 0x7a6248, 0xf0ece2, 0x2f5f7a];
   const node = (parent, x = 0, y = 0, z = 0) => { const o = new T.Object3D(); o.position.set(x, y, z); parent && parent.add(o); return o; };
+  let shift = null; /* the hours the next people are out and about */
   function person(o = {}) {
     const i = people.length;
     const p = {
+      i, hours: o.hours || shift, here: 1, build: 0.86 + ((i * 37) % 11) * 0.03,
       scale: (o.scale || rand(0.97, 1.06)) * 1.3, skin: o.skin ?? SKIN[(i * 3) % 5], hair: HAIR[(i * 7) % 5], top: o.top ?? CLOTH[(i * 5) % 9], legs: o.legs ?? PANTS[i % 6],
       dress: o.dress ?? i % 3 === 1, swim: !!o.swim, building: o.building, seed: rand(0, 6.3)
     };
@@ -847,7 +869,7 @@ export async function mount(root) {
     p.hips = node(p.root, 0, 0.37, 0);
     p.spine = node(p.hips, 0, 0.02, 0);
     p.head = node(p.spine, 0, 0.26, 0);
-    p.arm = [-1, 1].map(s => { const sh = node(p.spine, s * 0.093, 0.2, 0), el = node(sh, 0, -0.125, 0), hand = node(el, 0, -0.14, 0); return { sh, el, hand, s }; });
+    p.arm = [-1, 1].map(s => { const sh = node(p.spine, s * 0.093 * p.build, 0.2, 0), el = node(sh, 0, -0.125, 0), hand = node(el, 0, -0.14, 0); return { sh, el, hand, s }; });
     p.leg = [-1, 1].map(s => { const hip = node(p.hips, s * 0.043, 0, 0), knee = node(hip, 0, -0.175, 0); return { hip, knee, s }; });
     people.push(p);
     return p;
@@ -890,10 +912,11 @@ export async function mount(root) {
   const face = (p, dx, dz) => { p.root.rotation.y = Math.atan2(dx, dz); };
   const stand = (p, x, y, z, ry = 0) => { p.root.position.set(x, y, z); p.root.rotation.set(0, ry, 0); p.root.scale.setScalar(p.scale); };
   const actors = [];
-  const act = (p, fn) => { actors.push(t => { rest(p); fn(p, t); }); return p; };
+  const act = (p, fn) => { actors.push(t => { if (p.here <= 0) return; rest(p); fn(p, t); }); return p; };
 
   /* strollers on the promenade and boardwalk */
   for (let i = 0; i < 16; i++) {
+    shift = i % 3 === 0 ? null : i % 3 === 1 ? [6.4, 22.6] : [8, 20.4];
     const onBoard = i > 10, dir = i % 2 ? -1 : 1, speed = rand(0.28, 0.42), start = i * 5.3;
     act(person({ scale: i % 6 === 5 ? 0.72 : undefined }), (p, t) => {
       const x = (((start + dir * speed * t) % 31) + 31) % 31 - 15.5;
@@ -905,6 +928,7 @@ export async function mount(root) {
   }
   /* couples and families along the water */
   [[-15, 1, [1, 1]], [4, -1, [1.05, 0.98, 0.66]], [-3, 1, [1, 1.02]], [11, 1, [1.04, 0.62, 0.98, 0.55]], [8, -1, [1, 0.97]]].forEach(([start, dir, sizes], g) => {
+    shift = sizes.length > 2 ? [8.2, 19.8] : [7, 25];
     sizes.forEach((s, k) => act(person({ scale: s, legs: s > 0.8 && k % 2 === 0 ? undefined : 0x2f5f7a }), (p, t) => {
       const speed = 0.2 + g * 0.018;
       const x = (((start + dir * speed * t) % 30) + 30) % 30 - 15 + k * 0.02;
@@ -922,8 +946,11 @@ export async function mount(root) {
       POSE.sit(p, t);
     });
   };
+  shift = [7, 22.8];
   seatPair(-3.9, 0.03, -0.1); seatPair(-2.1, 0.03, -0.15); seatPair(-3.0, 0.03, 0.0); seatPair(12.2, 0.05, 3.4);
+  shift = [7.4, 24.6];
   for (const spots of Object.values(roofSpots)) for (const [x, y, z, building] of spots) seatPair(x, y, z, building);
+  shift = [6, 23];
   act(person({ top: 0xf4f0e8, legs: 0x22252c, dress: false }), (p, t) => {
     const x = -3 + Math.sin(t * 0.3) * 1.2;
     stand(p, x, 0.03, 0.22, Math.cos(t * 0.3) > 0 ? Math.PI / 2 : -Math.PI / 2);
@@ -931,6 +958,7 @@ export async function mount(root) {
     p.arm[1].sh.rotation.x = -0.5; p.arm[1].el.rotation.x = -1.3;
   });
   /* guests walking up to hotel doors */
+  shift = null;
   [[-4.2, -3.9], [3.2, -4.4], [8.6, -3.7], [-0.1, -2.4], [10.4, -0.4]].forEach(([x, z], i) => act(person(), (p, t) => {
     const u = ((t * 0.09 + i * 0.37) % 1);
     const from = promZ(x) - 0.1;
@@ -939,6 +967,7 @@ export async function mount(root) {
     POSE.walk(p, t, 0.85);
   }));
   /* guests on sunbeds */
+  shift = [9.4, 17.9];
   beds.forEach(([x, z], i) => {
     if (i % 3 === 2) return;
     act(person({ swim: true, scale: 0.96 }), (p, t) => {
@@ -962,19 +991,24 @@ export async function mount(root) {
     p.leg.forEach((l, k) => { l.hip.rotation.x = Math.sin(t * 6 + k * Math.PI) * 0.3; });
     p.head.rotation.x = -1.0;
   });
+  shift = [6.8, 21.4];
   swimmer(-9.0, 2.1, 0.55, 0.14, 0.12, 0.45, 13);
   swimmer(-9.3, 2.15, 0.35, 0.18, 0.12, -0.35, 13);
+  shift = [7.4, 18.4];
   swimmer(-1.8, 8.0, 0.5, 0.2, -0.2, 0.3);
   swimmer(6.4, 8.4, 0.6, 0.25, -0.2, -0.25);
   /* photographers */
+  shift = [6.5, 19.9];
   const cameras = [];
   [[3.9, 2.95, -2.6], [-12, 4.3, 2.6], [7.0, 0.55, Math.PI]].forEach(([x, z, ry]) => {
     cameras.push(act(person({ dress: false, top: 0x3c4456 }), (p, t) => { stand(p, x, z > 3.3 ? sandY(x, z) : 0.05, z, ry); POSE.photo(p, t); }));
   });
+  shift = [8, 23.6];
   /* people chatting on the plaza */
   [[-2.6, 2.9, 1.3], [-2.2, 3.0, -1.7], [3.2, 1.3, 0.6], [14.0, 0.2, -1]].forEach(([x, z, ry]) => act(person(), (p, t) => { stand(p, x, 0.06, z, ry); POSE.stand(p, t); }));
   /* a child building a sandcastle, with a parent kneeling beside */
   {
+    shift = [8, 18];
     const x = 6.9, z = shore(6.9) - 1.0, y = sandY(x, z);
     const sand = std(0xd2b57f);
     for (const [dx, dz] of [[0, 0], [-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) {
@@ -996,6 +1030,7 @@ export async function mount(root) {
   }) }));
   world.add(ball);
   const THROW = 2.4, WIND = 0.45, FLY = 1.25;
+  shift = [7, 18.8];
   const kids = [[-1.45, 1], [1.45, -1]].map(([dx, dir], i) => {
     const p = person({ scale: 0.8, swim: i === 0, dress: i === 1, top: i ? 0xc4694a : 0x2f5f7a });
     return { p, home: 0.4 + dx, dir };
@@ -1044,9 +1079,151 @@ export async function mount(root) {
     ball.rotation.set(t * 1.3, t * 2.1, 0);
   };
 
+
+  /* ---------- people who belong to particular hours ---------- */
+  const keptSeed = seed;
+  seed = 911;
+  const nightThings = []; /* [group, from, to] */
+  const lantern = new T.MeshStandardMaterial({ color: 0xffe9bf, emissive: 0xffa94a, emissiveIntensity: 0 });
+  const glowSpots = []; /* warm light lying on the ground: [x, y, z, size, from, to] */
+  /* poses ease into one another instead of snapping */
+  const joints = p => [p.hips, p.spine, p.head, p.arm[0].sh, p.arm[0].el, p.arm[1].sh, p.arm[1].el, p.leg[0].hip, p.leg[0].knee, p.leg[1].hip, p.leg[1].knee];
+  let ease = 1, bursting = 0;
+  const blend = p => {
+    const list = joints(p);
+    if (!p.memory || p.here < 0.6) p.memory = list.map(j => [j.rotation.x, j.rotation.y, j.rotation.z, j.position.y]);
+    list.forEach((j, n) => {
+      const m = p.memory[n];
+      m[0] += (j.rotation.x - m[0]) * ease; m[1] += (j.rotation.y - m[1]) * ease; m[2] += (j.rotation.z - m[2]) * ease; m[3] += (j.position.y - m[3]) * ease;
+      j.rotation.set(m[0], m[1], m[2]); j.position.y = m[3];
+    });
+  };
+  const onGround = (p, x, z, ry) => stand(p, x, sandY(x, z), z, ry);
+  const lowSit = (p, t) => {
+    p.hips.position.y = 0.075;
+    p.leg.forEach(l => { l.hip.rotation.x = -1.5; l.knee.rotation.x = 0.55; });
+    p.arm.forEach(a => { a.sh.rotation.x = -0.55; a.el.rotation.x = -0.5; });
+    p.spine.rotation.x = -0.08 + Math.sin(t * 0.5 + p.seed) * 0.03;
+  };
+  const pointUp = p => { p.arm[1].sh.rotation.x = -2.5; p.arm[1].el.rotation.x = -0.1; p.head.rotation.x = -0.55; };
+
+  /* early joggers on the boardwalk */
+  shift = [5.7, 9.8];
+  for (let i = 0; i < 3; i++) {
+    const dir = i % 2 ? -1 : 1, speed = 0.85 + i * 0.1;
+    act(person({ swim: false, dress: false, top: [0xc4553d, 0x2f6d80, 0xd9a83f][i], legs: 0x2a2f3a }), (p, t) => {
+      const x = (((i * 10.3 + dir * speed * t) % 31) + 31) % 31 - 15.5;
+      stand(p, x, Math.abs(x + 5.5) < 0.7 ? 0.13 : 0.06, sandTop(x) - 0.12, dir * Math.PI / 2);
+      POSE.walk(p, t, 1.7);
+      p.spine.rotation.x = 0.16;
+      p.arm.forEach(a => { a.el.rotation.x = -1.4; a.sh.rotation.x *= 1.8; });
+    });
+  }
+  /* someone setting out the café tables */
+  shift = [5.6, 8.6];
+  act(person({ top: 0xf4f0e8, legs: 0x22252c, dress: false }), (p, t) => {
+    const u = Math.sin(t * 0.35), bend = Math.max(0, Math.sin(t * 1.3));
+    stand(p, -3 + u * 1.1, 0.03, 0.3, Math.PI);
+    p.spine.rotation.x = bend * 0.55;
+    p.arm.forEach(a => { a.sh.rotation.x = -0.4 - bend * 0.7; a.el.rotation.x = -0.5; });
+  });
+
+  /* friends and couples who gather on the sand for the sunset, then stay for the stars */
+  shift = [16.8, 25.6];
+  [-12.7, -12.25, -8.1, -7.65, -1.5, 9.7, 10.15, 12.4, 12.9].forEach((x, i) => {
+    const z = shore(x) - 1.18 - (i % 3) * 0.07;
+    act(person({ scale: i === 4 ? 0.72 : undefined }), (p, t) => {
+      const sitting = day.hour > 20.4 && i % 3 !== 2;
+      onGround(p, x, z, (i % 2 ? -0.12 : 0.12));
+      if (bursting) {
+        if (i % 3 === 0) pointUp(p);
+        else if (i % 3 === 1) { POSE.photo(p, 3); p.head.rotation.x = -0.3; }
+        else { p.head.rotation.x = -0.5; p.spine.rotation.x = -0.06; }
+      } else if (sitting) {
+        lowSit(p, t);
+        p.head.rotation.x = -0.3 - Math.max(0, Math.sin(t * 0.23 + p.seed)) * 0.25;
+        p.head.rotation.y = Math.sin(t * 0.31 + p.seed * 2) * 0.35;
+      } else if (day.hour < 20 && i % 4 === 1) POSE.photo(p, t);
+      else POSE.stand(p, t);
+      blend(p);
+    });
+  });
+  /* guests lying back to watch the stars */
+  shift = [20.7, 28.2];
+  for (const [x, turn] of [[-6.9, 0.25], [8.4, -0.2]]) {
+    const z = shore(x) - 1.3;
+    for (const s of [-1, 1]) act(person({ swim: false, dress: false }), (p, t) => {
+      p.root.position.set(x + s * 0.17, sandY(x, z) + 0.07, z + 0.15);
+      p.root.rotation.set(-1.45, turn, 0, "YXZ");
+      p.root.scale.setScalar(p.scale);
+      p.hips.position.set(0, 0.12, 0);
+      p.leg[0].hip.rotation.x = -0.35; p.leg[0].knee.rotation.x = 0.7;
+      p.arm.forEach(a => { a.sh.rotation.z = a.s * 0.35; });
+      if (s > 0 && (bursting || Math.sin(t * 0.17 + x) > 0.8)) { p.arm[1].sh.rotation.x = -1.6; p.arm[1].el.rotation.x = -0.1; }
+    });
+  }
+  /* a couple on a blanket: they look out, turn to each other, lean in, kiss, and settle again */
+  const couple = { x: 3.5, z: shore(3.5) - 1.22, from: 17.4, to: 26.5 };
+  couple.y = sandY(couple.x, couple.z);
+  shift = [couple.from, couple.to];
+  for (const s of [-1, 1]) act(person({ scale: s < 0 ? 1.05 : 0.98, dress: s > 0, swim: false, top: s < 0 ? 0xf4f0e8 : 0xc4694a, legs: 0x3a4358 }), (p, t) => {
+    const u = (t % 18) / 18;
+    const look = T.MathUtils.smoothstep(u, 0.2, 0.32) * (1 - T.MathUtils.smoothstep(u, 0.82, 0.93));
+    const lean = T.MathUtils.smoothstep(u, 0.34, 0.48) * (1 - T.MathUtils.smoothstep(u, 0.76, 0.88));
+    const kiss = T.MathUtils.smoothstep(u, 0.52, 0.6) * (1 - T.MathUtils.smoothstep(u, 0.66, 0.74));
+    onGround(p, couple.x + s * (0.155 - lean * 0.012), couple.z, 0);
+    lowSit(p, t);
+    p.spine.rotation.z = s * (0.05 + lean * 0.1 + kiss * 0.09);
+    p.head.rotation.y = -s * (look * 0.75 + kiss * 0.55);
+    p.head.rotation.z = s * (lean * 0.12) - s * kiss * (s > 0 ? 0.22 : 0.05);
+    p.head.rotation.x = kiss * (s > 0 ? -0.18 : 0.14) - (1 - look) * 0.12;
+    /* the hands nearest each other stay clasped between them */
+    const near = p.arm[s < 0 ? 1 : 0];
+    near.sh.rotation.set(-0.35, 0, -s * 0.42); near.el.rotation.set(-0.45, 0, 0);
+    blend(p);
+  });
+  {
+    const g = new T.Group();
+    const rug = new T.Mesh(new T.BoxGeometry(0.85, 0.012, 0.55), std(0x8d3f4c));
+    rug.position.set(couple.x, couple.y + 0.012, couple.z + 0.1);
+    const lamp1 = new T.Mesh(new T.SphereGeometry(0.045, 10, 8), lantern);
+    lamp1.position.set(couple.x + 0.5, couple.y + 0.05, couple.z + 0.2);
+    g.add(rug, lamp1);
+    nightThings.push([g, couple.from, couple.to]);
+    glowSpots.push([couple.x + 0.3, couple.y + 0.03, couple.z + 0.15, 1.3, couple.from, couple.to]);
+  }
+  /* dinner by candlelight on the sand */
+  for (const x of [-10.9, -9.4, 11.2]) {
+    const z = sandTop(x) + 1.15, y = sandY(x, z), g = new T.Group();
+    const top = new T.Mesh(new T.CylinderGeometry(0.19, 0.19, 0.02, 18), MAT.white); top.position.set(x, y + 0.27, z);
+    const leg = new T.Mesh(new T.CylinderGeometry(0.018, 0.03, 0.27, 8), MAT.dark); leg.position.set(x, y + 0.135, z);
+    const candle = new T.Mesh(new T.SphereGeometry(0.035, 8, 8), lantern); candle.position.set(x, y + 0.32, z);
+    g.add(top, leg, candle);
+    nightThings.push([g, 18.2, 25.5]);
+    glowSpots.push([x, y + 0.03, z, 1.7, 18.2, 25.5]);
+    shift = [18.4, 25.2];
+    for (const s of [-1, 1]) act(person({ dress: s > 0, swim: false }), (p, t) => { stand(p, x + s * 0.33, y, z, -s * Math.PI / 2); POSE.sit(p, t, 0.2); });
+  }
+  /* small groups talking into the evening */
+  shift = [19, 25.8];
+  for (const [cx, cz] of [[-1.2, 2.55], [6.2, 2.7]]) {
+    glowSpots.push([cx, 0.05, cz, 2.0, 19, 25.8]);
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.094 + cx;
+      act(person({ swim: false }), (p, t) => {
+        stand(p, cx + Math.sin(a) * 0.27, 0.06, cz + Math.cos(a) * 0.27, a + Math.PI);
+        if (bursting) { p.root.rotation.y = 0; pointUp(p); if (i) p.arm[1].sh.rotation.x = 0; }
+        else POSE.stand(p, t + i * 2.3);
+        blend(p);
+      });
+    }
+  }
+  shift = null;
+  seed = keptSeed;
+
   /* body parts, one instanced mesh each */
   const capsule = (r, len) => new T.CapsuleGeometry(r, len, 3, 8).translate(0, -len / 2, 0);
-  const lathe = pts => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 12).scale(1, 1, 0.68);
+  const lathe = pts => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 16).scale(1, 1, 0.68);
   const bodyMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
   const part = (geo, count) => {
     const m = new T.InstancedMesh(geo, bodyMat, count);
@@ -1057,18 +1234,20 @@ export async function mount(root) {
   };
   const N = people.length;
   const body = {
-    torso: part(lathe([[0.001, 0], [0.058, 0.005], [0.054, 0.07], [0.076, 0.16], [0.075, 0.2], [0.028, 0.232], [0.001, 0.235]]), N),
-    hips: part(lathe([[0.001, -0.035], [0.052, -0.02], [0.062, 0.015], [0.056, 0.045], [0.001, 0.047]]), N),
-    skirt: part(lathe([[0.001, -0.15], [0.1, -0.15], [0.058, 0.04], [0.001, 0.045]]), N),
-    head: part(new T.SphereGeometry(0.056, 14, 12).scale(0.92, 1.08, 0.95).translate(0, 0.055, 0), N),
-    hair: part(new T.SphereGeometry(0.062, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56).rotateX(-0.35).translate(0, 0.064, -0.006), N),
-    longHair: part(new T.CapsuleGeometry(0.043, 0.07, 3, 8).scale(1.15, 1, 0.6).translate(0, 0.02, -0.04), N),
+    torso: part(lathe([[0.001, 0], [0.056, 0.005], [0.049, 0.065], [0.07, 0.145], [0.078, 0.19], [0.066, 0.215], [0.026, 0.232], [0.001, 0.235]]), N),
+    hips: part(lathe([[0.001, -0.035], [0.05, -0.022], [0.062, 0.012], [0.054, 0.045], [0.001, 0.047]]), N),
+    skirt: part(lathe([[0.001, -0.15], [0.092, -0.15], [0.072, -0.07], [0.056, 0.04], [0.001, 0.045]]), N),
+    neck: part(new T.CylinderGeometry(0.017, 0.02, 0.06, 10).translate(0, -0.005, 0), N),
+    head: part(new T.SphereGeometry(0.046, 16, 14).scale(0.9, 1.14, 0.96).translate(0, 0.06, 0), N),
+    hair: part(new T.SphereGeometry(0.0505, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(0.94, 1.08, 1).rotateX(-0.38).translate(0, 0.07, -0.004), N),
+    longHair: part(new T.CapsuleGeometry(0.036, 0.07, 3, 10).scale(1.15, 1, 0.6).translate(0, 0.028, -0.033), N),
+    bun: part(new T.SphereGeometry(0.023, 10, 8).translate(0, 0.098, -0.038), N),
     upper: part(capsule(0.023, 0.115), N * 2),
     fore: part(capsule(0.018, 0.12), N * 2),
     hand: part(new T.SphereGeometry(0.021, 8, 8), N * 2),
     thigh: part(capsule(0.033, 0.165), N * 2),
     shin: part(capsule(0.025, 0.17), N * 2),
-    foot: part(new T.BoxGeometry(0.046, 0.026, 0.092).translate(0, -0.185, 0.022), N * 2),
+    foot: part(new T.CapsuleGeometry(0.017, 0.05, 3, 8).rotateX(Math.PI / 2).scale(1.2, 0.8, 1).translate(0, -0.185, 0.02), N * 2),
     shadow: (() => { const m = new T.InstancedMesh(blobGeo, blobMat, N); m.frustumCulled = false; world.add(m); return m; })()
   };
   const cameraProps = cameras.map(() => { const m = new T.Mesh(new T.BoxGeometry(0.1, 0.065, 0.045), MAT.dark); world.add(m); return m; });
@@ -1077,7 +1256,7 @@ export async function mount(root) {
     const set = (mesh, k, hex) => mesh.setColorAt(k, colour.setHex(hex));
     set(body.torso, i, p.swim && !p.dress ? p.skin : p.top);
     set(body.hips, i, p.dress ? p.top : p.swim ? 0x2f5f7a : p.legs);
-    set(body.skirt, i, p.top); set(body.head, i, p.skin); set(body.hair, i, p.hair); set(body.longHair, i, p.hair);
+    set(body.skirt, i, p.top); set(body.neck, i, p.skin); set(body.head, i, p.skin); set(body.hair, i, p.hair); set(body.longHair, i, p.hair); set(body.bun, i, p.hair);
     for (let s = 0; s < 2; s++) {
       const k = i * 2 + s;
       set(body.upper, k, p.swim ? p.skin : p.top); set(body.fore, k, p.skin); set(body.hand, k, p.skin);
@@ -1085,19 +1264,34 @@ export async function mount(root) {
       set(body.foot, k, p.swim ? p.skin : 0x4a3d30);
     }
   });
+  const girth = new T.Vector3(), headSize = new T.Vector3();
   const drawPeople = () => {
     people.forEach((p, i) => {
+      if (p.here <= 0) {
+        for (const k in body) {
+          if (body[k].count === N * 2) { body[k].setMatrixAt(i * 2, ZERO); body[k].setMatrixAt(i * 2 + 1, ZERO); }
+          else body[k].setMatrixAt(i, ZERO);
+        }
+        return;
+      }
+      /* arriving and leaving */
+      if (p.here < 1) p.root.scale.multiplyScalar(p.here);
       /* guests on a rooftop rise with their building */
       const lift = p.building !== undefined ? buildings[p.building].group.position.y : 0;
       p.root.position.y += lift;
       p.root.updateMatrixWorld(true);
       p.root.position.y -= lift;
-      body.torso.setMatrixAt(i, p.spine.matrixWorld);
-      body.hips.setMatrixAt(i, p.hips.matrixWorld);
-      body.skirt.setMatrixAt(i, p.dress && !p.swim && p.hips.position.y > 0.3 ? p.hips.matrixWorld : ZERO);
-      body.head.setMatrixAt(i, p.head.matrixWorld);
-      body.hair.setMatrixAt(i, p.head.matrixWorld);
-      body.longHair.setMatrixAt(i, p.dress ? p.head.matrixWorld : ZERO);
+      girth.set(p.build, 1, p.build);
+      headSize.setScalar(p.scale < 1.05 ? 1.14 : 1);
+      body.torso.setMatrixAt(i, mtx.copy(p.spine.matrixWorld).scale(girth));
+      body.hips.setMatrixAt(i, mtx.copy(p.hips.matrixWorld).scale(girth));
+      body.skirt.setMatrixAt(i, p.dress && !p.swim && p.hips.position.y > 0.3 ? mtx.copy(p.hips.matrixWorld).scale(girth) : ZERO);
+      body.neck.setMatrixAt(i, p.head.matrixWorld);
+      mtx.copy(p.head.matrixWorld).scale(headSize);
+      body.head.setMatrixAt(i, mtx);
+      body.hair.setMatrixAt(i, mtx);
+      body.longHair.setMatrixAt(i, p.dress && i % 4 !== 1 ? mtx : ZERO);
+      body.bun.setMatrixAt(i, p.dress && i % 4 === 1 ? mtx : ZERO);
       p.arm.forEach((a, s) => {
         body.upper.setMatrixAt(i * 2 + s, a.sh.matrixWorld);
         body.fore.setMatrixAt(i * 2 + s, a.el.matrixWorld);
@@ -1117,6 +1311,7 @@ export async function mount(root) {
     for (const k in body) body[k].instanceMatrix.needsUpdate = true;
     cameras.forEach((p, i) => {
       const c = holdPoint(p);
+      cameraProps[i].visible = p.here > 0.5;
       cameraProps[i].position.copy(c);
       cameraProps[i].rotation.y = p.root.rotation.y;
     });
@@ -1195,6 +1390,7 @@ export async function mount(root) {
 
   /* ---------- camera that fits the land, and interaction ---------- */
   const ray = new T.Raycaster(), ndc = new T.Vector2();
+  let stirred = false;
   let active = -1, down = null, mouse = null, yaw = 0, yawGoal = 0, pan = 0, panGoal = 0, tiltX = 0, tiltY = 0, entered = 0;
   const view = { half: 18, hh: 8, cx: 0, cy: 0, w: 2, h: 1, narrow: false, maxPan: 0 };
 
@@ -1205,6 +1401,7 @@ export async function mount(root) {
     if (inside) return;
     const w = root.clientWidth, h = root.clientHeight;
     renderer.setSize(w, h, false);
+    sky.size(w, h);
     view.narrow = w < 620;
     view.w = w; view.h = h;
     framed = null;
@@ -1227,27 +1424,52 @@ export async function mount(root) {
     view.cx = (minX + maxX) / 2;
     view.half = Math.max((maxX - minX) / 2 + (view.narrow ? 0.8 : 0.3), ((maxY - minY) / 2 + 0.75) * view.w / view.h);
     view.hh = view.half * view.h / view.w;
-    view.cy = (minY + maxY) / 2 - 0.35;
+    /* any spare height goes to the sky above, not below the sea */
+    view.cy = (minY + maxY) / 2 - 0.35 + Math.max(0, view.hh - ((maxY - minY) / 2 + 0.75)) * 0.8;
     Object.assign(camera, { left: -view.half, right: view.half, top: view.hh, bottom: -view.hh });
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(root);
 
-  const aim = () => {
-    const az = AZIMUTH + yaw + tiltX * 0.07, el = ELEVATION + tiltY * 0.04;
+  /* closer looks, so small moments can be seen on any screen */
+  let closer = 0, near = 0;
+  const focus = new T.Vector3(), focusGoal = new T.Vector3();
+  let focusSpan = 7, mid = new T.Vector3();
+  const aim = k => {
+    const az = AZIMUTH + yaw + tiltX * 0.025, el = ELEVATION + tiltY * 0.025;
     fit(AZIMUTH + yaw);
     const d = dive * dive * (3 - 2 * dive);
+    near += ((closer && !diving && !dive ? 1 : 0) - near) * k;
+    if (near < 0.002 && !closer) near = 0;
+    focus.lerp(focusGoal, k);
+    const f = near * (1 - d);
     camera.position.set(Math.sin(az) * Math.cos(el) * 95, Math.sin(el) * 95, Math.cos(az) * Math.cos(el) * 95);
     /* turn towards the door first, then close in, so the building never leaves the frame */
     const m = 1 - Math.pow(1 - d, 3);
-    if (d) camera.position.addScaledVector(door, m);
-    camera.lookAt(door.x * m, door.y * m, door.z * m);
+    mid.copy(focus).multiplyScalar(f).lerp(door, m);
+    camera.position.add(mid);
+    camera.lookAt(mid);
     camera.updateMatrixWorld();
-    camera.translateY(view.cy * (1 - m));
-    camera.translateX(view.cx * (1 - m));
+    const away = (1 - f) * (1 - m);
+    camera.translateY(view.cy * away);
+    camera.translateX(view.cx * away);
     camera.updateMatrixWorld();
-    const zoom = 1 + d * d * (Math.max(5, view.half / 2.2) - 1);
-    if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
+    const zoom = (1 + d * d * (Math.max(5, view.half / 2.2) - 1)) * (1 + f * (Math.max(1, view.half / focusSpan) - 1));
+    if (Math.abs(camera.zoom - zoom) > 1e-4) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
+  };
+  const lookCloser = () => {
+    const spots = [["Whole island"], ["Beach life", 0.6, shore(0.6) - 1.5, 6.5]];
+    if (day.hour >= couple.from && day.hour < couple.to) spots.push(["A quiet moment", couple.x, couple.z, 1.5]);
+    spots.push(["Café and pool", -5.8, 0.8, 5]);
+    closer = (closer + 1) % spots.length;
+    if (closer) {
+      const [, x, z, span] = spots[closer];
+      focusGoal.set(x, 0.25, z); focusSpan = span;
+      if (!near) focus.copy(focusGoal);
+      yawGoal = Math.round(yaw / (Math.PI * 2)) * Math.PI * 2;
+    }
+    select(-1);
+    return spots[(closer + 1) % spots.length][0];
   };
 
   const tap = new T.Vector3();
@@ -1294,7 +1516,7 @@ export async function mount(root) {
         select(-1);
       }
     }
-    if (e.pointerType === "mouse") mouse = e;
+    if (e.pointerType === "mouse") { mouse = e; if (!down) stirred = true; }
   });
   canvas.addEventListener("pointerup", e => {
     if (!busy && down && !down.moved) {
@@ -1326,7 +1548,7 @@ export async function mount(root) {
   root.cityPick = i => { select(i); panGoal = T.MathUtils.clamp(buildings[i].x, -view.maxPan, view.maxPan); };
 
   /* ---------- stepping inside a property ---------- */
-  const kit = { renderer, env: scene.environment, MAT, plaster, blobGeo, blobMat, calm, bucket, into, flush, slabGeo };
+  const kit = { renderer, env: scene.environment, MAT, plaster, blobGeo, blobMat, calm, bucket, into, flush, slabGeo, day: () => day };
   const loop = () => renderer.setAnimationLoop(inside ? inside.step : onScreen ? frame : null);
   const leave = () => {
     if (!busy) return;
@@ -1334,6 +1556,7 @@ export async function mount(root) {
     inside = null;
     if (was) {
       was.close();
+      renderer.autoClear = false;
       root.prepend(canvas);
       resize();
     }
@@ -1349,7 +1572,7 @@ export async function mount(root) {
   async function enter(i) {
     if (busy) return;
     busy = true;
-    mouse = null; down = null;
+    mouse = null; down = null; stirred = false; closer = 0;
     canvas.style.cursor = "";
     select(i);
     const b = buildings[i], turn = PROPERTIES[i][5];
@@ -1360,9 +1583,10 @@ export async function mount(root) {
     history.pushState({ inside: i }, "");
     try {
       root.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
-      const [module] = await Promise.all([import("./interiors.js?v=2"), new Promise(done => setTimeout(done, calm ? 0 : 260))]);
+      const [module] = await Promise.all([import("./interiors.js?v=3"), new Promise(done => setTimeout(done, calm ? 0 : 260))]);
       /* the visitor may have pressed Back while it was loading */
       if (!busy || !history.state || history.state.inside !== i) return;
+      renderer.autoClear = true;
       inside = module.open(kit, i, b.name, b.type, onClose);
       if (window.__CITY_TEST) root.interior = inside;
       loop();
@@ -1394,19 +1618,125 @@ export async function mount(root) {
   };
   fly(3);
 
+
+  /* ---------- the day itself ---------- */
+  renderer.autoClear = false;
+  const warm = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.35, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+  const spill = (list, color) => {
+    const m = new T.InstancedMesh(blobGeo, new T.MeshBasicMaterial({ map: warm, color, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false }), list.length);
+    const q = new T.Quaternion();
+    list.forEach(([x, y, z, w], i) => m.setMatrixAt(i, mtx.compose(pos.set(x, y, z), q, scl.set(w, 1, w))));
+    m.frustumCulled = false;
+    world.add(m);
+    return m;
+  };
+  const lampList = kits.lamp.list;
+  const streetSpill = spill(lampList.map(([x, , z]) => [x, 0.075, z, 1.5]), 0xffb25a);
+  const doorSpill = spill(buildings.map(b => [b.x, 0.08, b.z + 0.75, 2.3]), 0xffa84c);
+  const poolSpill = spill(poolSpots.map(([x, y, z, w]) => [x, y, z, w * 1.9]), 0x35c8e0);
+  const tableSpill = spill(glowSpots.map(([x, y, z, w]) => [x, y, z, w]), 0xffa145);
+  const halos = new T.Points(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(lampList.flatMap(([x, y, z]) => [x, y + 0.62, z]), 3)),
+    new T.PointsMaterial({ map: warm, color: 0xffc46a, size: 18, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+  halos.frustumCulled = false;
+  world.add(halos);
+  nightThings.forEach(([g]) => world.add(g));
+  const lampBulbs = kits.lamp.material, bulbDay = new T.Color(0xded6c2), bulbNight = new T.Color(0xffe2a0).multiplyScalar(1.7);
+
+  let hour = 10, goalHour = 10, auto = false, moving = true, follow = 4, shown = "", skyCss = "", shadowAt = new T.Vector3(), shadowWait = 0;
+  const presence = (from, to, h) => T.MathUtils.smoothstep(h, from - 0.12, from + 0.12) * (1 - T.MathUtils.smoothstep(h, to - 0.12, to + 0.12));
+  const announce = () => {
+    const text = clockText(hour);
+    if (text === shown) return;
+    shown = text;
+    root.dispatchEvent(new CustomEvent("city:time", { detail: { clock: text, phase: phaseName(hour), place: placeOf(hour), auto } }));
+  };
+  const applyDay = dt => {
+    sample(hour, day);
+    const h = day.hour, late = 1 - 0.35 * T.MathUtils.smoothstep(h, 22.8, 24.5);
+    sun.color.copy(day.sun);
+    sun.intensity = day.sunPower;
+    sun.position.copy(day.from).setLength(34);
+    shadowWait -= dt;
+    if (shadowWait <= 0 && shadowAt.distanceTo(sun.position) > 0.35) { shadowAt.copy(sun.position); renderer.shadowMap.needsUpdate = true; shadowWait = 0.1; }
+    hemi.color.copy(day.above);
+    hemi.groundColor.copy(day.ground);
+    hemi.intensity = day.ambient * (1 + day.stars * 0.22) + sky.flash.value * 0.35;
+    scene.environmentIntensity = day.env;
+    scene.fog.color.copy(day.low);
+    poolMat.emissiveIntensity = day.lamps * 0.75;
+    lantern.emissiveIntensity = 0.2 + day.lamps * 2.4;
+    streetSpill.material.opacity = day.lamps * 0.5;
+    doorSpill.material.opacity = day.lamps * 0.46 * late;
+    poolSpill.material.opacity = day.lamps * 0.4;
+    tableSpill.material.opacity = day.lamps * 0.55;
+    halos.material.opacity = day.lamps * 0.85;
+    halos.material.size = Math.max(7, root.clientWidth / 62) * camera.zoom ** 0.6;
+    halos.visible = streetSpill.visible = doorSpill.visible = poolSpill.visible = tableSpill.visible = day.lamps > 0.01;
+    lampBulbs.color.lerpColors(bulbDay, bulbNight, day.lamps);
+    nightThings.forEach(([g, from, to]) => { g.visible = h > from - 0.1 && h < to; });
+    glowSpots.forEach(([x, y, z, w, from, to], i) => {
+      const s = w * presence(from, to, h);
+      tableSpill.setMatrixAt(i, mtx.compose(pos.set(x, y, z), quat.identity(), scl.set(s, 1, s)));
+    });
+    tableSpill.instanceMatrix.needsUpdate = true;
+    signFace.color.setScalar(1 - day.lamps * 0.14);
+    seaLight.uGlint.value.copy(day.glint).multiplyScalar(day.glintPower);
+    seaLight.uGlintX.value = T.MathUtils.clamp(day.from.x * 0.34, -11, 11);
+    seaLight.uFlash.value.copy(sky.flash.color).multiplyScalar(sky.flash.value * 1.5);
+    seaLight.uFlashX.value = (sky.flash.x - 0.5) * 30;
+    for (const p of people) p.here = p.hours ? presence(p.hours[0] + (p.i % 5) * 0.07, p.hours[1] - (p.i % 7) * 0.05, h) : 1;
+    ball.visible = kids[0].p.here > 0.5;
+    const css = "#" + day.top.getHexString() + " #" + day.low.getHexString();
+    if (css !== skyCss) {
+      skyCss = css;
+      const [a, b] = css.split(" ");
+      root.style.setProperty("--sky-top", a);
+      root.style.setProperty("--sky-low", b);
+    }
+    announce();
+  };
+  const passTime = dt => {
+    if (auto) {
+      /* the day takes about a minute and a half, and the small hours pass quickly */
+      goalHour += dt * (goalHour < 24 ? 18.5 / 95 : 5.5 / 8);
+      if (goalHour >= 29.5) { goalHour -= 24; hour -= 24; }
+      follow = 4;
+    }
+    hour += (goalHour - hour) * (1 - Math.exp(-dt * follow));
+    if (Math.abs(goalHour - hour) < 0.002) hour = goalHour;
+  };
+  const setHour = (h, speed = 5) => { auto = false; goalHour = h; follow = speed; shown = ""; };
+  root.cityTime = u => setHour(hourAt(u));
+  root.cityAuto = () => {
+    auto = !auto;
+    if (auto) goalHour = hour = wrap(hour);
+    else goalHour = hour;
+    shown = "";
+    return auto;
+  };
+  root.cityMotion = () => (moving = !moving);
+  root.cityCloser = () => lookCloser();
+
   /* ---------- the loop ---------- */
   const point = new T.Vector3();
   let previous = 0, clock = 3, shadowDirty = 0;
   const frame = now => {
     const dt = Math.max(0, Math.min(0.05, (now - (previous || now)) / 1000));
     previous = now;
-    if (!calm) clock += dt;
+    if (moving) clock += dt;
+    ease = 1 - Math.exp(-dt * 5);
     entered = calm ? 9 : entered + dt;
     const k = calm ? 1 : 1 - Math.exp(-dt * 6);
     const t = clock;
     time.value = t;
 
     if (mouse && !(down && down.moved)) select(pick(mouse));
+    if (stirred && !auto && mouse && !down && !closer && active < 0 && !diving) {
+      const box = canvas.getBoundingClientRect();
+      setHour(hourAt(T.MathUtils.clamp((mouse.clientX - box.left) / box.width * 1.1 - 0.05, 0, 1)), 2.2);
+    }
+    stirred = false;
+    passTime(dt);
     yaw += (yawGoal - yaw) * k;
     pan += (panGoal - pan) * k;
     const r = root.getBoundingClientRect();
@@ -1418,24 +1748,30 @@ export async function mount(root) {
       dive = calm ? (diving > 0 ? 1 : 0) : T.MathUtils.clamp(dive + diving * dt / 0.3, 0, 1);
       if (dive === (diving > 0 ? 1 : 0)) { if (diving < 0) select(-1); diving = 0; }
     }
-    aim();
+    aim(k);
 
     buildings.forEach((b, i) => {
       const goal = i === active ? 1 : 0;
       if (Math.abs(goal - b.on) > 0.004) shadowDirty = 2;
       b.on += (goal - b.on) * k;
       b.group.position.y = b.on * 0.42;
-      b.glass.emissiveIntensity = b.on * 0.75;
-      b.glow.emissiveIntensity = 0.22 + b.on * 1.0;
+      const lit = day.lamps * (day.hour > 22.8 && i % 3 === 0 ? 0.35 : 1);
+      b.glass.emissiveIntensity = b.on * 0.75 + lit * (0.34 + ((i * 7) % 5) * 0.1);
+      b.glow.emissiveIntensity = 0.22 + b.on * 1.0 + lit * 1.25;
       b.halo.material.opacity = b.on * 0.9;
     });
     if (shadowDirty > 0) { renderer.shadowMap.needsUpdate = true; shadowDirty--; }
 
     ripple.offset.set(t * 0.018, -t * 0.09);
+    sky.update(day, t, moving ? dt : 0, !calm && moving && day.hour > 20.3 && day.hour < 23.8);
+    bursting = sky.flash.value > 0.03 ? 1 : 0;
+    applyDay(dt);
     for (const a of actors) a(t);
-    playBall(t);
+    if (kids[0].p.here > 0) playBall(t);
     drawPeople();
     fly(t);
+    drone.visible = day.hour < 20.4;
+    birds.forEach(b => { b.bird.visible = day.hour < 19.8; });
     boats.forEach((b, i) => {
       const x = (((b.x + t * b.speed + 15) % 30) + 30) % 30 - 15;
       b.g.position.set(x, -0.24 + Math.sin(t * 1.3 + i * 2) * 0.025, b.z + Math.sin(t * 0.21 + i) * 0.2);
@@ -1449,6 +1785,9 @@ export async function mount(root) {
       wings.forEach((w, s) => { w.rotation.x = (s ? 1 : -1) * Math.sin(t * 6 + i * 2) * 0.45; });
     });
 
+    renderer.clear();
+    renderer.render(sky.scene, sky.camera);
+    renderer.clearDepth();
     renderer.render(scene, camera);
 
     if (active >= 0) {
@@ -1465,19 +1804,23 @@ export async function mount(root) {
 
   resize();
   /* only draw while the scene is on screen */
-  new IntersectionObserver(([e]) => {
-    onScreen = e.isIntersecting;
+  new IntersectionObserver(entries => {
+    onScreen = entries[entries.length - 1].isIntersecting;
     if (inside) return;
     previous = 0;
     renderer.shadowMap.needsUpdate = true;
     loop();
   }).observe(root);
+  /* phones may take the graphics memory back; show the still picture until it returns */
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); root.classList.remove("ready"); });
+  canvas.addEventListener("webglcontextrestored", () => { root.classList.add("ready"); previous = 0; renderer.shadowMap.needsUpdate = true; loop(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { previous = 0; loop(); } });
   root.classList.add("ready");
   /* fetch the interior code while the browser is quiet, so the first step inside is instant; nothing is built until then */
-  setTimeout(() => import("./interiors.js?v=2").catch(() => {}), 1500);
+  setTimeout(() => import("./interiors.js?v=3").catch(() => {}), 1500);
 
   if (window.__CITY_TEST) root.city = {
     step: frame, renderer, camera, select, enter, leave, buildings, people, kids, ball, signGroup, world, view,
-    get ball_state() { return ballState; }, holdPoint, pan: v => { panGoal = pan = v; }
+    get ball_state() { return ballState; }, setHour: h => { auto = false; hour = goalHour = h; shown = ""; renderer.shadowMap.needsUpdate = true; shadowAt.set(0, 0, 0); }, get hour() { return hour; }, get clock() { return clock; }, sky, couple, holdPoint, pan: v => { panGoal = pan = v; }
   };
 }

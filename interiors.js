@@ -237,13 +237,26 @@ export function open(kit, index, name, category, onClose, work) {
     g.fillStyle = hex(L.cloth); g.fillRect(0, 56, 128, 40);
     g.fillStyle = hex(L.accent); g.beginPath(); g.moveTo(0, 66); g.quadraticCurveTo(50, 36, 90, 68); g.quadraticCurveTo(110, 58, 128, 70); g.lineTo(128, 96); g.lineTo(0, 96); g.fill();
   });
+  /* the island's hour, if we came from the island */
+  const hourNow = kit.day ? kit.day() : null;
+  const css = c => "#" + c.getHexString();
   const seaView = () => tex(256, 192, g => {
-    const s = g.createLinearGradient(0, 0, 0, 120); s.addColorStop(0, "#8fc0e4"); s.addColorStop(1, "#fbead0");
+    const s = g.createLinearGradient(0, 0, 0, 120); s.addColorStop(0, hourNow ? css(hourNow.top) : "#8fc0e4"); s.addColorStop(1, hourNow ? css(hourNow.low) : "#fbead0");
     g.fillStyle = s; g.fillRect(0, 0, 256, 192);
+    if (hourNow && hourNow.stars > 0.1) {
+      g.fillStyle = `rgba(255,255,255,${hourNow.stars})`;
+      for (let i = 0; i < 36; i++) g.fillRect((i * 71) % 256, (i * 43) % 90, 1.6, 1.6);
+      g.beginPath(); g.arc(196, 34, 11, 0, 7); g.fill();
+    } else if (hourNow && hourNow.hour > 16.8) {
+      g.fillStyle = css(hourNow.sun); g.beginPath(); g.arc(170, 40 + (hourNow.hour - 16.8) * 26, 15, 0, 7); g.fill();
+    }
+    const dim = hourNow ? Math.min(0.78, hourNow.stars * 0.5 + hourNow.lamps * 0.3) : 0;
     g.fillStyle = "#4f9fae"; g.fillRect(0, 112, 256, 50);
     g.fillStyle = "rgba(255,255,255,.5)"; for (let i = 0; i < 40; i++) g.fillRect(rand(0, 256), rand(118, 158), rand(6, 22), 1.5);
     g.fillStyle = "#e5cfa0"; g.fillRect(0, 160, 256, 32);
     g.fillStyle = "#4e6b3c"; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(rand(0, 256), 174, rand(9, 17), 0, 7); g.fill(); }
+    if (dim) { g.fillStyle = `rgba(8,16,48,${dim})`; g.fillRect(0, 112, 256, 80); }
+    if (hourNow && hourNow.glintPower > 0.5) { g.globalAlpha = 0.5; g.fillStyle = css(hourNow.glint); for (let i = 0; i < 16; i++) g.fillRect(150 + (i % 5) * 6, 116 + i * 2.7, 26 - i, 1.4); g.globalAlpha = 1; }
   });
   const signTex = (line, sub) => tex(1024, 256, g => {
     g.fillStyle = "#2b241b"; g.fillRect(0, 0, 1024, 256);
@@ -1093,7 +1106,8 @@ export function open(kit, index, name, category, onClose, work) {
   const scene = new T.Scene();
   scene.environment = env;
   scene.environmentIntensity = 0.34;
-  scene.add(new T.HemisphereLight(0xfff3df, 0x8f7a54, 1.0));
+  const hemi = new T.HemisphereLight(0xfff3df, 0x8f7a54, 1.0);
+  scene.add(hemi);
   const sun = new T.DirectionalLight(0xffe4b8, 1.9);
   sun.position.set(-5, 12, 8);
   sun.castShadow = true;
@@ -1188,6 +1202,18 @@ export function open(kit, index, name, category, onClose, work) {
       p.intensity = info.sky === "sky" ? 0 : dusk ? 5 : 3.2;
     });
     view.className = "inx-view " + info.sky;
+    if (hourNow) {
+      /* the same sky, sun and lamps as outside */
+      const h = hourNow, outdoors = info.sky !== "", evening = h.lamps;
+      view.style.background = `linear-gradient(${css(h.top)}, ${css(h.low)} 70%)`;
+      scene.environmentIntensity = Math.max(0.16, h.env);
+      sun.color.copy(h.sun);
+      sun.intensity = 0.25 + h.sunPower * (outdoors ? 0.85 : 0.62);
+      hemi.color.set(0xfff3df).lerp(h.above, outdoors ? 0.85 : 0.5);
+      hemi.intensity = 1.0 - evening * (outdoors ? 0.2 : 0.35);
+      glowM.emissiveIntensity = 0.5 + evening * 1.4;
+      lights.forEach(p => { p.intensity = outdoors ? evening * 5 : 1.6 + evening * 2.6; });
+    }
     spots = info.spots.map(([label, x, y, z, target]) => {
       const b = button("inx-spot", label, () => go(target));
       view.insertBefore(b, eye);

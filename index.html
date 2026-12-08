@@ -342,11 +342,12 @@ footer{font-size:.96rem}
 p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
 </style>
 <style>#world{padding-top:clamp(104px,11vw,128px);padding-bottom:clamp(24px,4vw,48px)}</style>
-<link rel="preload" as="image" href="city-poster.webp" media="(min-width:621px)">
-<link rel="preload" as="image" href="city-poster-m.webp" media="(max-width:620px)">
+<link rel="preload" as="image" href="city-poster.webp?v=2" media="(min-width:621px)">
+<link rel="preload" as="image" href="city-poster-m.webp?v=2" media="(max-width:620px)">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
-<link rel="modulepreload" href="city3d.js?v=10">
+<link rel="modulepreload" href="daylight.js?v=1">
+<link rel="modulepreload" href="city3d.js?v=11">
 </head>
 <body>
 <header id="hdr">
@@ -372,6 +373,16 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
     <div class="city" id="city" tabindex="0" role="group" aria-label="A miniature coastal destination by Still &amp; Stay, with hotels, a beach and the sea. Use the arrow keys to see each property.">
       <span class="city-hint">Tap a building twice to step inside</span>
       <div class="city-label" aria-hidden="true"><span class="city-type"></span><span class="city-name"></span></div>
+    </div>
+    <div class="timebar">
+      <p class="time-now"><b class="time-clock">10:00</b> <span class="time-phase">Morning</span></p>
+      <input type="range" class="time-range" min="0" max="1000" value="240" aria-label="Time of day" aria-valuetext="10:00, Morning">
+      <p class="time-ends" aria-hidden="true"><span>Morning</span><span>Sunset</span><span>Night</span></p>
+      <div class="time-modes">
+        <button type="button" class="t-auto" aria-pressed="false">Play the whole day</button>
+        <button type="button" class="t-closer">Look closer: Beach life</button>
+        <button type="button" class="t-motion" aria-pressed="false">Pause movement</button>
+      </div>
     </div>
     <div class="turns"><button type="button" data-turn="-0.785" aria-label="Turn the island left">⟲</button><span>Drag to turn · 360°</span><button type="button" data-turn="0.785" aria-label="Turn the island right">⟳</button></div>
     <div class="world-card">
@@ -407,14 +418,27 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
         .world-info{grid-column:1/-1;grid-row:1;min-height:13.5em;display:flex;flex-direction:column;justify-content:center}
         .world-card>button{grid-row:2;width:100%;border-radius:12px}
       }
+      .timebar{max-width:720px;margin:10px auto 4px}
+      .time-now{display:flex;justify-content:center;align-items:baseline;gap:10px;margin:0}
+      .time-clock{font-family:var(--display);font-weight:400;font-size:1.6rem;font-variant-numeric:tabular-nums}
+      .time-phase{font-size:.68rem;letter-spacing:.2em;text-transform:uppercase;color:var(--grey)}
+      .time-range{display:block;width:100%;height:44px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;touch-action:pan-y;cursor:pointer}
+      .time-range::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#c99aa2,#93c2e8 18%,#74b2e8 38%,#ffc981 58%,#f98a6c 68%,#1d2c63 76%,#060c25)}
+      .time-range::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#c99aa2,#93c2e8 18%,#74b2e8 38%,#ffc981 58%,#f98a6c 68%,#1d2c63 76%,#060c25)}
+      .time-range::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-12px;border-radius:50%;background:var(--white);border:2px solid var(--brass);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+      .time-range::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--white);border:2px solid var(--brass)}
+      .time-ends{display:flex;justify-content:space-between;margin:-4px 0 6px;font-size:.68rem;color:var(--grey)}
+      .time-modes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+      .time-modes button{min-height:44px;padding:0 16px;border:1px solid var(--hair);border-radius:22px;background:var(--white);color:var(--ink);font:inherit;font-size:.85rem;cursor:pointer}
+      .time-modes button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--white)}
       .turns{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:6px;color:var(--grey);font-size:.62rem;letter-spacing:.2em;text-transform:uppercase}
       .turns button{width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);background:var(--white);color:var(--ink);font:inherit;font-size:1.2rem;cursor:pointer}
       .world-note{margin-top:12px;font-size:.85rem;color:var(--grey)}
-      .city{position:relative;width:min(1160px,100%);margin:8px auto 0;aspect-ratio:2.25/1;-webkit-tap-highlight-color:transparent;user-select:none}
+      .city{position:relative;width:min(1160px,100%);margin:8px auto 0;aspect-ratio:1.88/1;-webkit-tap-highlight-color:transparent;user-select:none;overflow:hidden;border-radius:18px;background:linear-gradient(var(--sky-top,#93c2e8),var(--sky-low,#f3eee0) 62%)}
       /* a still of the island shows at once, and steps aside when the live one is ready */
-      .city::before{content:"";position:absolute;inset:0;background:url(city-poster.webp) center/100% auto no-repeat;pointer-events:none}
+      .city::before{content:"";position:absolute;inset:0;background:url(city-poster.webp?v=2) center/100% 100% no-repeat;pointer-events:none}
       .city.ready::before{opacity:0;transition:opacity .1s linear .25s}
-      @media (max-width:620px){.city::before{background-image:url(city-poster-m.webp)}}
+      @media (max-width:620px){.city::before{background-image:url(city-poster-m.webp?v=2)}}
       .city canvas{position:relative;display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity .25s var(--ease)}
       .city canvas:active{cursor:grabbing}
       .city.ready canvas{opacity:1}
@@ -426,7 +450,7 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
       .city-label.show{opacity:1}
       .city-type{display:block;font-size:.62rem;letter-spacing:.2em;text-transform:uppercase;color:var(--grey);font-weight:400}
       .city-name{display:block;font-family:var(--display);font-style:italic;font-size:1.18rem;color:var(--ink)}
-      @media (max-width:620px){.city{aspect-ratio:1.85/1;width:calc(100% + 32px);margin-left:-16px}.city-label{padding:2px 7px 4px}.city-type{font-size:.52rem;letter-spacing:.16em}.city-name{font-size:.95rem}}
+      @media (max-width:620px){.city{aspect-ratio:1.28/1;width:calc(100% + 32px);margin-left:-16px;border-radius:0}.city-label{padding:2px 7px 4px}.city-type{font-size:.52rem;letter-spacing:.16em}.city-name{font-size:.95rem}}
     </style>
     <script>
     (()=>{
@@ -460,10 +484,23 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
       card.querySelectorAll("button[data-step]").forEach(b=>b.addEventListener("click",()=>{
         const d=Number(b.dataset.step);root.cityPick(last<0?(d>0?0:count-1):(last+d+count)%count);
       }));
+      const range=document.querySelector("#world .time-range"),auto=document.querySelector("#world .t-auto");
+      root.addEventListener("city:time",e=>{
+        const d=e.detail;
+        document.querySelector("#world .time-clock").textContent=d.clock;
+        document.querySelector("#world .time-phase").textContent=d.phase;
+        if(d.auto||document.activeElement!==range)range.value=Math.round(d.place*1000);
+        range.setAttribute("aria-valuetext",d.clock+", "+d.phase);
+        auto.setAttribute("aria-pressed",d.auto);
+      });
+      range.addEventListener("input",()=>{if(root.cityTime)root.cityTime(range.value/1000);});
+      auto.addEventListener("click",()=>{if(root.cityAuto)auto.setAttribute("aria-pressed",root.cityAuto());});
+      document.querySelector("#world .t-closer").addEventListener("click",e=>{if(root.cityCloser)e.currentTarget.textContent="Look closer: "+root.cityCloser();});
+      document.querySelector("#world .t-motion").addEventListener("click",e=>{if(!root.cityMotion)return;const on=root.cityMotion();e.currentTarget.setAttribute("aria-pressed",!on);e.currentTarget.textContent=on?"Pause movement":"Resume movement";});
       card.querySelector(".world-enter").addEventListener("click",()=>{if(last>=0&&root.cityEnter)root.cityEnter(last);});
       document.querySelectorAll("#world [data-turn]").forEach(b=>b.addEventListener("click",()=>{if(root.cityTurn)root.cityTurn(+b.dataset.turn);}));
       /* the 3D code loads only when the visitor gets near this section */
-      const load=()=>import("./city3d.js?v=10").then(m=>m.mount(root)).then(()=>{count=root.cityCount;if(count)card.querySelectorAll("button[data-step]").forEach(b=>b.disabled=false);}).catch(e=>{console.warn("City unavailable",e);document.getElementById("world").style.display="none";document.querySelectorAll('a[href="#world"]').forEach(a=>a.style.display="none");});
+      const load=()=>import("./city3d.js?v=11").then(m=>m.mount(root)).then(()=>{count=root.cityCount;if(count)card.querySelectorAll("button[data-step]").forEach(b=>b.disabled=false);}).catch(e=>{console.warn("City unavailable",e);document.getElementById("world").style.display="none";document.querySelectorAll('a[href="#world"]').forEach(a=>a.style.display="none");});
       if(!("IntersectionObserver" in window))return load();
       const io=new IntersectionObserver(([e])=>{if(e.isIntersecting){io.disconnect();load();}},{rootMargin:"600px"});
       io.observe(root);
@@ -744,7 +781,7 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
       root.querySelectorAll("[data-turn]").forEach(b=>b.addEventListener("click",()=>{if(root.studioTurn)root.studioTurn(+b.dataset.turn);}));
       const off=()=>root.classList.add("no3d");
       if((navigator.connection&&navigator.connection.saveData)||(navigator.deviceMemory&&navigator.deviceMemory<2))return off();
-      const load=()=>import("./studio3d.js?v=5").then(m=>m.mount(root)).catch(e=>{console.warn("Studio scene unavailable",e);off();});
+      const load=()=>import("./studio3d.js?v=6").then(m=>m.mount(root)).catch(e=>{console.warn("Studio scene unavailable",e);off();});
       /* wait until the page (and its first photograph) has loaded */
       const idle=()=>("requestIdleCallback" in window)?requestIdleCallback(load,{timeout:1500}):setTimeout(load,300);
       "IntersectionObserver" in window?new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();idle();}},{rootMargin:"600px"}).observe(root.querySelector(".studio-stage")):idle();

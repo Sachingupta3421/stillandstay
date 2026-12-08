@@ -726,7 +726,7 @@ export async function mount(root) {
     history.pushState({ work: i }, "");
     loop();
     try {
-      const [module] = await Promise.all([import("./interiors.js?v=2"), new Promise(done => setTimeout(done, calm ? 0 : 240))]);
+      const [module] = await Promise.all([import("./interiors.js?v=3"), new Promise(done => setTimeout(done, calm ? 0 : 240))]);
       if (!busy || !history.state || history.state.work !== i) return;
       inside = module.open({ renderer, env: scene.environment, calm }, i, "How the work happens", "Still & Stay", onClose, work);
       if (window.__CITY_TEST) root.interior = inside;
