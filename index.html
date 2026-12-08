@@ -365,16 +365,17 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
     <h2 id="h-world">An entire world of hospitality.</h2>
     <p class="world-lead">From independent boutique stays to beautiful resorts, every property has a story worth discovering.</p>
     <div class="city" id="city" tabindex="0" role="group" aria-label="A miniature coastal destination by Still &amp; Stay, with hotels, a beach and the sea. Use the arrow keys to see each property.">
-      <span class="city-hint">Drag to explore · tap a building</span>
+      <span class="city-hint">Tap a building twice to step inside</span>
       <div class="city-label" aria-hidden="true"><span class="city-type"></span><span class="city-name"></span></div>
     </div>
+    <div class="turns"><button type="button" data-turn="-0.785" aria-label="Turn the island left">⟲</button><span>Drag to turn · 360°</span><button type="button" data-turn="0.785" aria-label="Turn the island right">⟳</button></div>
     <div class="world-card">
       <button type="button" disabled data-step="-1" aria-label="Previous property">←</button>
       <div class="world-info" aria-live="polite">
-        <p class="world-type">Tap a building, or use the arrows</p>
+        <p class="world-type">Tap or click a building to step inside</p>
         <h3 class="world-name">Choose a property</h3>
-        <p class="world-desc">Each one lights up on the island.</p>
-        <p class="world-links" hidden><a class="world-svc" href="#svc-1"></a><a href="#contact">Enquire about a place like this</a></p>
+        <p class="world-desc">Each one has a miniature interior to explore.</p>
+        <p class="world-links" hidden><button type="button" class="world-enter">Step inside →</button><a class="world-svc" href="#svc-1"></a><a href="#contact">Enquire about a place like this</a></p>
       </div>
       <button type="button" disabled data-step="1" aria-label="Next property">→</button>
     </div>
@@ -393,12 +394,16 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
       .world-desc{color:var(--grey)}
       .world-links{display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px}
       .world-links[hidden]{display:none}
+      .world-enter{align-self:center;min-height:42px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--white);font:inherit;cursor:pointer}
+      @media (max-width:620px){.world-enter{flex-basis:100%;max-width:240px;margin:2px auto}}
       .world-links a{display:inline-block;padding-block:8px;color:var(--ink);text-underline-offset:5px;text-decoration-color:var(--brass)}
       @media (max-width:620px){
         .world-card{display:grid;grid-template-columns:1fr 1fr;gap:8px}
         .world-info{grid-column:1/-1;grid-row:1;min-height:13.5em;display:flex;flex-direction:column;justify-content:center}
         .world-card>button{grid-row:2;width:100%;border-radius:12px}
       }
+      .turns{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:6px;color:var(--grey);font-size:.62rem;letter-spacing:.2em;text-transform:uppercase}
+      .turns button{width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);background:var(--white);color:var(--ink);font:inherit;font-size:1.2rem;cursor:pointer}
       .world-note{margin-top:12px;font-size:.85rem;color:var(--grey)}
       .city{position:relative;width:min(1160px,100%);margin:8px auto 0;aspect-ratio:2.25/1;-webkit-tap-highlight-color:transparent;user-select:none}
       .city canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity 1.2s var(--ease)}
@@ -443,11 +448,13 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
         a.href=food?"#svc-2":"#svc-1";a.textContent=food?"Food & beverage photography →":"Rooms & suites photography →";
         links.hidden=false;
       });
-      card.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+      card.querySelectorAll("button[data-step]").forEach(b=>b.addEventListener("click",()=>{
         const d=Number(b.dataset.step);root.cityPick(last<0?(d>0?0:count-1):(last+d+count)%count);
       }));
+      card.querySelector(".world-enter").addEventListener("click",()=>{if(last>=0&&root.cityEnter)root.cityEnter(last);});
+      document.querySelectorAll("#world [data-turn]").forEach(b=>b.addEventListener("click",()=>{if(root.cityTurn)root.cityTurn(+b.dataset.turn);}));
       /* the 3D code loads only when the visitor gets near this section */
-      const load=()=>import("./city3d.js?v=5").then(m=>m.mount(root)).then(()=>{count=root.cityCount;if(count)card.querySelectorAll("button").forEach(b=>b.disabled=false);}).catch(e=>{console.warn("City unavailable",e);document.getElementById("world").style.display="none";document.querySelectorAll('a[href="#world"]').forEach(a=>a.style.display="none");});
+      const load=()=>import("./city3d.js?v=9").then(m=>m.mount(root)).then(()=>{count=root.cityCount;if(count)card.querySelectorAll("button[data-step]").forEach(b=>b.disabled=false);}).catch(e=>{console.warn("City unavailable",e);document.getElementById("world").style.display="none";document.querySelectorAll('a[href="#world"]').forEach(a=>a.style.display="none");});
       if(!("IntersectionObserver" in window))return load();
       const io=new IntersectionObserver(([e])=>{if(e.isIntersecting){io.disconnect();load();}},{rootMargin:"600px"});
       io.observe(root);
@@ -627,8 +634,8 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
       </div>
       <div class="studio-stage" aria-hidden="true">
         <div class="studio-tag"></div>
-        <span class="studio-hint">Drag to look around</span>
       </div>
+      <div class="turns"><button type="button" data-turn="-0.785" aria-label="Turn the courtyard left">⟲</button><span>Drag to turn · 360°</span><button type="button" data-turn="0.785" aria-label="Turn the courtyard right">⟳</button></div>
       <p class="studio-sub">Photographs, films and listing help for hotels and resorts, from the first look to the booking page.</p>
       <div class="studio-list" role="group" aria-label="Parts of the work">
         <button type="button" aria-pressed="false" data-svc="svc-1" data-text="Every room category, wide and in detail, for your website and booking pages."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 7l1.5-2h5L16 7"/></svg><span>Photography</span></button>
@@ -642,7 +649,7 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
       </div>
       <div class="studio-info" aria-live="polite">
         <p class="studio-text">From the first photograph to the booking page.</p>
-        <p class="studio-links"><a class="studio-go" href="#services">See all services</a><a href="#contact">Enquire</a><a href="#world">The hospitality world ↑</a></p>
+        <p class="studio-links"><button type="button" class="studio-enter" hidden>Step inside →</button><a class="studio-go" href="#services">See all services</a><a href="#contact">Enquire</a><a href="#world">The hospitality world ↑</a></p>
       </div>
       <a class="studio-enquire" href="#contact">Enquire about your property</a>
     </div>
@@ -661,6 +668,9 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
       .studio-tag.show{opacity:1}
       .studio-hint{display:none;position:absolute;left:0;right:0;bottom:-4px;text-align:center;font-size:.62rem;letter-spacing:.2em;text-transform:uppercase;color:var(--grey);pointer-events:none}
       .studio.can-pan .studio-hint{display:block}
+      .turns{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:6px;color:var(--grey);font-size:.62rem;letter-spacing:.2em;text-transform:uppercase}
+      .turns button{width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);background:var(--white);color:var(--ink);font:inherit;font-size:1.2rem;cursor:pointer}
+      .studio.no3d .turns{display:none}
       .studio-list{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
       .studio-list button{font:inherit;font-size:.95rem;color:var(--ink);background:var(--white);border:1px solid var(--hair);padding:8px 14px;min-height:40px;cursor:pointer;box-shadow:0 1px 2px rgba(20,24,32,.05);transition:translate .3s var(--ease),box-shadow .3s var(--ease),border-color .3s,background .3s,color .3s}
       .studio-list button:hover{translate:0 -2px;box-shadow:0 8px 18px -10px rgba(20,24,32,.4);border-color:var(--brass)}
@@ -671,12 +681,16 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
       .studio-info{text-align:center;margin-top:12px;min-height:4.6em}
       .studio-text{color:var(--grey);max-width:62ch;margin:0 auto}
       .studio-links{display:flex;justify-content:center;gap:24px;flex-wrap:wrap;margin-top:8px}
+      .studio-enter{min-height:42px;padding:0 20px;border:0;border-radius:22px;background:var(--ink);color:var(--white);font:inherit;cursor:pointer}
+      .studio-enter[hidden]{display:none}
+      @media (max-width:620px){.studio-links{align-items:center}.studio-enter{flex-basis:100%;max-width:240px;margin:0 auto}}
       .studio-links a{color:var(--ink);text-underline-offset:5px;text-decoration-color:var(--brass);padding-block:4px}
       /* phones get their own composition: label, picture, headline, line, services, description, action */
       @media (max-width:620px){
         
         .studio{display:flex;flex-direction:column}
         .studio-head{order:1}.studio-lead{display:none}
+        .studio .turns{order:2}
         .studio-stage{order:2;aspect-ratio:1.7/1;width:calc(100% + 32px);margin:10px -16px 0;flex:none}
         
         
@@ -695,10 +709,13 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
     <script>
     (()=>{
       const root=document.getElementById("studio"),buttons=[...root.querySelectorAll(".studio-list button")];
-      const text=root.querySelector(".studio-text"),go=root.querySelector(".studio-go");
+      const text=root.querySelector(".studio-text"),go=root.querySelector(".studio-go"),enter=root.querySelector(".studio-enter");
+      let chosen=-1;
+      enter.addEventListener("click",()=>{if(chosen>=0&&root.studioEnter)root.studioEnter(chosen);});
       /* one choice, shared by the buttons and the 3D scene; the buttons work without 3D */
       root.studioSelect=(i,from)=>{
         const b=buttons[i];
+        chosen=i;enter.hidden=!root.studioEnter;
         buttons.forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
         text.textContent=b.dataset.text;
         go.href="#"+b.dataset.svc;go.textContent="See this service →";
@@ -715,9 +732,10 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
         stage.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
       };
       buttons.forEach((b,i)=>b.addEventListener("click",()=>{root.studioSelect(i,"list");reveal();}));
+      root.querySelectorAll("[data-turn]").forEach(b=>b.addEventListener("click",()=>{if(root.studioTurn)root.studioTurn(+b.dataset.turn);}));
       const off=()=>root.classList.add("no3d");
       if((navigator.connection&&navigator.connection.saveData)||(navigator.deviceMemory&&navigator.deviceMemory<2))return off();
-      const load=()=>import("./studio3d.js?v=1").then(m=>m.mount(root)).catch(e=>{console.warn("Studio scene unavailable",e);off();});
+      const load=()=>import("./studio3d.js?v=4").then(m=>m.mount(root)).catch(e=>{console.warn("Studio scene unavailable",e);off();});
       /* wait until the page (and its first photograph) has loaded */
       const idle=()=>("requestIdleCallback" in window)?requestIdleCallback(load,{timeout:1500}):setTimeout(load,300);
       "IntersectionObserver" in window?new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();idle();}},{rootMargin:"600px"}).observe(root.querySelector(".studio-stage")):idle();

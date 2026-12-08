@@ -159,6 +159,11 @@ export async function mount(root) {
     add(g.scale(w, h, d).translate(x, y + h / 2, z), MAT.roof);
   };
   const front = -1.75;
+  /* windows on the back of the villa, now that the courtyard turns all the way round */
+  for (const [cx, rear, levels] of [[-1.05, 1.7, [0.35, 1.38]], [0, 1.7, [0.35, 1.38]], [1.05, 1.7, [0.35, 1.38]], [-2.71, 1.7, [0.2, 0.9]], [-1.99, 1.7, [0.2, 0.9]], [1.99, 1.7, [0.2, 0.9]], [2.71, 1.7, [0.2, 0.9]]]) for (const y of levels) {
+    box(MAT.white, 0.44, 0.6, 0.04, cx, y - 0.04, front - rear - 0.01);
+    box(MAT.glass, 0.34, 0.5, 0.04, cx, y + 0.01, front - rear - 0.025);
+  }
   /* centre house */
   box(MAT.wall, 3.2, 2.2, 1.7, 0, 0, front - 0.85);
   box(MAT.white, 3.34, 0.1, 1.84, 0, 2.2, front - 0.85);
@@ -584,15 +589,15 @@ export async function mount(root) {
   /* ---------- camera, pointer and the loop ---------- */
   const view = { half: 7, hh: 3, cy: 0.8, maxPan: 0, el: ELEVATION, narrow: false };
   let yaw = 0, yawGoal = 0, pan = 0, panGoal = 0, active = -1, down = null, mouse = null;
-  const resize = () => {
-    const w = stage.clientWidth, h = stage.clientHeight;
-    if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    /* phones look down a little more, which makes the whole courtyard taller on screen */
-    view.narrow = w < 620;
-    view.el = view.narrow ? 0.72 : ELEVATION;
-    const right = new T.Vector3(Math.cos(AZIMUTH), 0, -Math.sin(AZIMUTH));
-    const up = new T.Vector3(-Math.sin(AZIMUTH) * Math.sin(view.el), Math.cos(view.el), -Math.cos(AZIMUTH) * Math.sin(view.el));
+  const target = new T.Vector3();
+  let dive = 0, diving = 0, inside = null, busy = false, onScreen = true;
+  let framed = null;
+  /* the frame follows the courtyard as it turns, so no side is ever cut off */
+  function fit(az) {
+    if (framed !== null && Math.abs(az - framed) < 0.002) return;
+    framed = az;
+    const right = new T.Vector3(Math.cos(az), 0, -Math.sin(az));
+    const up = new T.Vector3(-Math.sin(az) * Math.sin(view.el), Math.cos(view.el), -Math.cos(az) * Math.sin(view.el));
     /* what has to stay in frame: the base, the roofline and the drone */
     const points = [];
     for (const x of [-6.6, 6.6]) for (const z of [-3.7, 3.9]) points.push([x, -0.75, z], [x, 0.4, z]);
@@ -602,26 +607,38 @@ export async function mount(root) {
       const v = new T.Vector3(...q), a = v.dot(right), b = v.dot(up);
       x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b);
     }
-    const full = Math.max(-x0, x1) + 0.1, tall = (y1 - y0) / 2 + 0.12;
-    /* every screen sees the whole scene */
-    view.half = Math.max(full, tall * w / h);
-    view.hh = view.half * h / w;
-    view.maxPan = Math.max(0, full - view.half);
+    view.half = Math.max(Math.max(-x0, x1) + 0.1, ((y1 - y0) / 2 + 0.12) * view.w / view.h);
+    view.hh = view.half * view.h / view.w;
     view.cy = (y0 + y1) / 2;
     Object.assign(camera, { left: -view.half, right: view.half, top: view.hh, bottom: -view.hh });
     camera.updateProjectionMatrix();
-    panGoal = T.MathUtils.clamp(panGoal, -view.maxPan, view.maxPan);
-    root.classList.toggle("can-pan", view.maxPan > 0.5);
+  }
+  const resize = () => {
+    if (inside) return;
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    /* phones look down a little more, which makes the whole courtyard taller on screen */
+    view.narrow = w < 620;
+    view.el = view.narrow ? 0.72 : ELEVATION;
+    view.w = w; view.h = h;
+    framed = null;
+    fit(AZIMUTH + yaw);
     if (calm) requestAnimationFrame(frame);
   };
   const aim = () => {
     const az = AZIMUTH + yaw;
+    fit(az);
+    const d = dive * dive * (3 - 2 * dive), m = 1 - Math.pow(1 - d, 3);
     camera.position.set(Math.sin(az) * Math.cos(view.el) * 95, Math.sin(view.el) * 95, Math.cos(az) * Math.cos(view.el) * 95);
-    camera.lookAt(0, 0, 0);
+    if (d) camera.position.addScaledVector(target, m);
+    camera.lookAt(target.x * m, target.y * m, target.z * m);
     camera.updateMatrixWorld();
-    camera.translateY(view.cy);
-    camera.translateX(pan);
+    camera.translateY(view.cy * (1 - m));
+    camera.translateX(pan * (1 - m));
     camera.updateMatrixWorld();
+    const zoom = 1 + d * d * (Math.max(4, view.half / 1.5) - 1);
+    if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
   };
   const ray = new T.Raycaster(), ndc = new T.Vector2();
   const pick = e => {
@@ -639,15 +656,15 @@ export async function mount(root) {
     tag.textContent = e.detail.title;
     panGoal = e.detail.from === "scene" ? panGoal : T.MathUtils.clamp(order[active].x * Math.cos(AZIMUTH), -view.maxPan, view.maxPan);
   });
-  canvas.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY, last: e.clientX, moved: false }; });
+  canvas.addEventListener("pointerdown", e => { if (!busy) down = { x: e.clientX, y: e.clientY, last: e.clientX, moved: false }; });
   canvas.addEventListener("pointermove", e => {
+    if (busy) return;
     if (down) {
       if (Math.abs(e.clientX - down.x) > 7) down.moved = true;
       if (down.moved) {
         const dx = e.clientX - down.last;
         down.last = e.clientX;
-        if (view.maxPan > 0.5) panGoal = T.MathUtils.clamp(panGoal - dx * view.half * 2 / stage.clientWidth, -view.maxPan, view.maxPan);
-        else { const limit = view.narrow ? 0.05 : 0.2; yawGoal = T.MathUtils.clamp(yawGoal - dx * 0.0014, -limit, limit); }
+        yawGoal -= dx / stage.clientWidth * Math.PI * 1.6;
         canvas.setPointerCapture(e.pointerId);
         mouse = null;
         return;
@@ -662,18 +679,65 @@ export async function mount(root) {
     }
   });
   canvas.addEventListener("pointerup", e => {
-    if (down && !down.moved) {
+    if (!busy && down && !down.moved) {
       const i = pick(e);
       if (i >= 0) {
+        /* a mouse click steps inside; a finger first shows the description, then a second tap steps inside */
+        const go = e.pointerType === "mouse" || i === active;
         root.studioSelect(i, "scene");
-        /* a mouse click goes straight to the service; a tap only opens the description */
-        if (e.pointerType === "mouse") root.studioGo();
+        if (go) enter(i);
       }
     }
     down = null;
   });
   canvas.addEventListener("pointercancel", () => { down = null; });
-  canvas.addEventListener("pointerleave", () => { mouse = null; yawGoal = 0; });
+  canvas.addEventListener("pointerleave", () => { if (!busy) mouse = null; });
+
+  /* ---------- stepping inside a part of the work ---------- */
+  const loop = () => {
+    if (inside) renderer.setAnimationLoop(inside.step);
+    else if (calm || busy) { renderer.setAnimationLoop(busy ? frame : null); requestAnimationFrame(frame); }
+    else renderer.setAnimationLoop(onScreen ? frame : null);
+  };
+  const leave = () => {
+    if (!busy) return;
+    const was = inside;
+    inside = null;
+    busy = false;
+    if (was) { was.close(); stage.prepend(canvas); resize(); }
+    previous = 0;
+    dive = 0; diving = 0;
+    renderer.shadowMap.needsUpdate = true;
+    loop();
+  };
+  const onClose = { request: () => { history.state && history.state.work !== undefined ? history.back() : leave(); } };
+  addEventListener("popstate", () => leave());
+  /* leaving for a service waits until the page is back in place before gliding to it */
+  const work = { service: i => { addEventListener("popstate", () => setTimeout(() => { root.studioSelect(i, "list"); root.studioGo(); }, 60), { once: true }); onClose.request(); } };
+  async function enter(i) {
+    if (busy) return;
+    busy = true;
+    down = null; mouse = null;
+    root.studioSelect(i, "scene");
+    target.set(order[i].x, 0.6, order[i].z);
+    /* swing back to the front first, so the camera heads for the entrance and not a rear wall */
+    yawGoal = Math.round(yaw / (Math.PI * 2)) * Math.PI * 2;
+    diving = 1;
+    history.pushState({ work: i }, "");
+    loop();
+    try {
+      const [module] = await Promise.all([import("./interiors.js?v=1"), new Promise(done => setTimeout(done, calm ? 0 : 1300))]);
+      if (!busy || !history.state || history.state.work !== i) return;
+      inside = module.open({ renderer, env: scene.environment, calm }, i, "How the work happens", "Still & Stay", onClose, work);
+      if (window.__CITY_TEST) root.interior = inside;
+      loop();
+    } catch (e) {
+      console.warn("Work scene unavailable", e);
+      onClose.request();
+    }
+  }
+  root.studioEnter = enter;
+  root.studioTurn = d => { yawGoal += d; if (calm) requestAnimationFrame(frame); };
   canvas.addEventListener("webglcontextlost", () => root.classList.add("no3d"));
 
   const point = new T.Vector3();
@@ -685,6 +749,7 @@ export async function mount(root) {
     const t = clock, k = calm ? 1 : 1 - Math.exp(-dt * 6);
     yaw += (yawGoal - yaw) * k;
     pan += (panGoal - pan) * k;
+    if (diving) { dive = calm ? 1 : Math.min(1, dive + dt / 1.4); if (dive === 1) diving = 0; }
     aim();
 
     drone.position.set(Math.cos(t * 0.26) * 2.6, 3.5 + Math.sin(t * 1.3) * 0.08, -1.5 + Math.sin(t * 0.26) * 0.8);
@@ -726,13 +791,14 @@ export async function mount(root) {
   if (calm) root.addEventListener("studio:select", () => requestAnimationFrame(frame));
   /* only draw while the scene is on screen */
   new IntersectionObserver(([e]) => {
+    onScreen = e.isIntersecting;
+    if (inside) return;
     previous = 0;
     renderer.shadowMap.needsUpdate = true;
-    if (calm) requestAnimationFrame(frame);
-    else renderer.setAnimationLoop(e.isIntersecting ? frame : null);
+    loop();
   }).observe(stage);
   if (calm) canvas.addEventListener("pointermove", () => requestAnimationFrame(frame));
   root.classList.add("ready");
 
-  if (window.__CITY_TEST) root.studio3d = { step: frame, renderer, camera, stations: order, hits, people, drone, view, world };
+  if (window.__CITY_TEST) root.studio3d = { step: frame, enter, leave, renderer, camera, stations: order, hits, people, drone, view, world };
 }

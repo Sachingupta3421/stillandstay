@@ -358,7 +358,10 @@ export async function mount(root) {
     const plinth = new T.Mesh(new T.BoxGeometry(6.7, 0.2, 0.7), MAT.stone);
     plinth.position.y = 0.1;
     stone.castShadow = plinth.castShadow = true;
-    signGroup.add(plinth, stone, face);
+    const reverse = face.clone();
+    reverse.position.z = -0.13;
+    reverse.rotation.y = Math.PI;
+    signGroup.add(plinth, stone, face, reverse);
   }
 
   /* ---------- instanced planting and furniture ---------- */
@@ -538,7 +541,7 @@ export async function mount(root) {
       const place0 = (m, gw, gh, offX, ry, cx, cy, cz) => add(slabGeo(gw, gh, 0.025, offX, 0, 0.035).rotateY(ry).translate(cx, cy, cz), m);
       for (let f = 0; f < floors; f++) {
         const wy = py + f * fh + fh * 0.2, wh = fh * (o.tall ? 0.66 : 0.52);
-        for (let i = 0; i < nx; i++) one(px - w / 2 + (i + 0.5) * w / nx, wy, pz + d / 2, w / nx * (o.wide || 0.46), wh, 0);
+        for (let i = 0; i < nx; i++) for (const [side, ry] of [[1, 0], [-1, Math.PI]]) one(px - w / 2 + (i + 0.5) * w / nx, wy, pz + side * d / 2, w / nx * (o.wide || 0.46), wh, ry);
         for (let i = 0; i < nz; i++) for (const s of [-1, 1])
           one(px + s * w / 2, wy, pz - d / 2 + (i + 0.5) * d / nz, d / nz * (o.wide || 0.46), wh, s * Math.PI / 2);
       }
@@ -1193,44 +1196,58 @@ export async function mount(root) {
   /* ---------- camera that fits the land, and interaction ---------- */
   const ray = new T.Raycaster(), ndc = new T.Vector2();
   let active = -1, down = null, mouse = null, yaw = 0, yawGoal = 0, pan = 0, panGoal = 0, tiltX = 0, tiltY = 0, entered = 0;
-  const view = { half: 18, hh: 8, cy: 0, narrow: false, maxPan: 0 };
+  const view = { half: 18, hh: 8, cx: 0, cy: 0, w: 2, h: 1, narrow: false, maxPan: 0 };
+
+  const door = new T.Vector3();
+  let dive = 0, diving = 0, inside = null, busy = false, onScreen = true;
 
   const resize = () => {
+    if (inside) return;
     const w = root.clientWidth, h = root.clientHeight;
     renderer.setSize(w, h, false);
     view.narrow = w < 620;
-    /* extents of the model as the camera sees it */
-    const dir = new T.Vector3(Math.sin(AZIMUTH) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(AZIMUTH) * Math.cos(ELEVATION));
+    view.w = w; view.h = h;
+    framed = null;
+    fit(AZIMUTH + yaw);
+    draw = true;
+  };
+  let draw = true, framed = null;
+  /* the frame follows the island as it turns, so no side is ever cut off */
+  function fit(az) {
+    if (framed !== null && Math.abs(az - framed) < 0.002) return;
+    framed = az;
+    const dir = new T.Vector3(Math.sin(az) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(az) * Math.cos(ELEVATION));
     const right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), dir).normalize();
     const up = new T.Vector3().crossVectors(dir, right);
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-    for (const [x, y, z] of [[-18, -1.2, 6.5], [-14, -1.2, 11], [14, -1.2, 11], [18, -1.2, 6.5], [-17, 0, -8], [17, 0, -8], [-9, 2.6, -8], [2.4, 3.0, -8.2], [3.6, 4.2, -5.2]]) {
+    for (const [x, y, z] of [[-18, -1.2, 6.5], [-14, -1.2, 11], [14, -1.2, 11], [18, -1.2, 6.5], [-17, 0, -8], [17, 0, -8], [-18, -1.2, -7], [18, -1.2, -7], [-14, -1.2, -9], [14, -1.2, -9], [-9, 2.6, -8], [2.4, 3.0, -8.2], [3.6, 4.2, -5.2]]) {
       const v = new T.Vector3(x, y, z), a = v.dot(right), b = v.dot(up);
       minX = Math.min(minX, a); maxX = Math.max(maxX, a); minY = Math.min(minY, b); maxY = Math.max(maxY, b);
     }
-    const full = (maxX - minX) / 2 + 0.3;
-    const tall = (maxY - minY) / 2 + 0.75;
-    /* every screen sees the whole destination; phones centre it exactly so no edge is lost */
-    view.half = Math.max(view.narrow ? Math.max(-minX, maxX) + 0.8 : full, tall * w / h);
-    view.hh = view.half * h / w;
-    view.maxPan = Math.max(0, full - view.half);
+    view.cx = (minX + maxX) / 2;
+    view.half = Math.max((maxX - minX) / 2 + (view.narrow ? 0.8 : 0.3), ((maxY - minY) / 2 + 0.75) * view.w / view.h);
+    view.hh = view.half * view.h / view.w;
     view.cy = (minY + maxY) / 2 - 0.35;
     Object.assign(camera, { left: -view.half, right: view.half, top: view.hh, bottom: -view.hh });
     camera.updateProjectionMatrix();
-    root.classList.toggle("can-pan", view.maxPan > 0.5);
-    draw = true;
-  };
-  let draw = true;
+  }
   new ResizeObserver(resize).observe(root);
 
   const aim = () => {
     const az = AZIMUTH + yaw + tiltX * 0.07, el = ELEVATION + tiltY * 0.04;
+    fit(AZIMUTH + yaw);
+    const d = dive * dive * (3 - 2 * dive);
     camera.position.set(Math.sin(az) * Math.cos(el) * 95, Math.sin(el) * 95, Math.cos(az) * Math.cos(el) * 95);
-    camera.lookAt(0, 0, 0);
+    /* turn towards the door first, then close in, so the building never leaves the frame */
+    const m = 1 - Math.pow(1 - d, 3);
+    if (d) camera.position.addScaledVector(door, m);
+    camera.lookAt(door.x * m, door.y * m, door.z * m);
     camera.updateMatrixWorld();
-    camera.translateY(view.cy);
-    camera.translateX(pan);
+    camera.translateY(view.cy * (1 - m));
+    camera.translateX(view.cx * (1 - m));
     camera.updateMatrixWorld();
+    const zoom = 1 + d * d * (Math.max(5, view.half / 2.2) - 1);
+    if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
   };
 
   const tap = new T.Vector3();
@@ -1263,15 +1280,16 @@ export async function mount(root) {
     label.querySelector(".city-name").textContent = buildings[i].name;
     root.dispatchEvent(new CustomEvent("city:select", { detail: { index: i, name: buildings[i].name, type: buildings[i].type } }));
   };
-  canvas.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY, last: e.clientX, moved: false }; });
+  canvas.addEventListener("pointerdown", e => { if (!busy) down = { x: e.clientX, y: e.clientY, last: e.clientX, moved: false }; });
   canvas.addEventListener("pointermove", e => {
+    if (busy) return;
     if (down) {
       if (Math.abs(e.clientX - down.x) > 7) down.moved = true;
       if (down.moved) {
         const dx = e.clientX - down.last;
         down.last = e.clientX;
-        if (view.maxPan > 0.5) panGoal = T.MathUtils.clamp(panGoal - dx * view.half * 2 / root.clientWidth, -view.maxPan, view.maxPan);
-        else { const limit = view.narrow ? 0.05 : 0.22; yawGoal = T.MathUtils.clamp(yawGoal - dx * 0.0014, -limit, limit); }
+        /* all the way round: a drag across the picture is most of a full turn */
+        yawGoal -= dx / root.clientWidth * Math.PI * 1.6;
         canvas.setPointerCapture(e.pointerId);
         select(-1);
       }
@@ -1279,16 +1297,20 @@ export async function mount(root) {
     if (e.pointerType === "mouse") mouse = e;
   });
   canvas.addEventListener("pointerup", e => {
-    if (down && !down.moved) {
+    if (!busy && down && !down.moved) {
       const i = pick(e);
-      select(e.pointerType !== "mouse" && i === active ? -1 : i);
+      /* a mouse click steps inside; a finger first shows the name, then a second tap steps inside */
+      if (i >= 0 && (e.pointerType === "mouse" || i === active)) { select(i); enter(i); }
+      else select(i);
     }
     down = null;
   });
   canvas.addEventListener("pointercancel", () => { down = null; });
-  canvas.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { mouse = null; yawGoal = 0; select(-1); } });
-  document.addEventListener("pointerdown", e => { if (!(root.closest(".world") || root).contains(e.target)) select(-1); });
+  canvas.addEventListener("pointerleave", e => { if (!busy && e.pointerType === "mouse") { mouse = null; select(-1); } });
+  document.addEventListener("pointerdown", e => { if (!busy && !(root.closest(".world") || root).contains(e.target)) select(-1); });
   root.addEventListener("keydown", e => {
+    if (busy) return;
+    if (e.key === "Enter" && active >= 0) { e.preventDefault(); enter(active); return; }
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (step) {
       e.preventDefault();
@@ -1297,10 +1319,59 @@ export async function mount(root) {
     }
     if (e.key === "Escape") select(-1);
   });
-  root.addEventListener("blur", () => select(-1));
+  root.addEventListener("blur", () => { if (!busy) select(-1); });
   /* used by the arrows under the island */
   root.cityCount = buildings.length;
+  root.cityTurn = d => { select(-1); yawGoal += d; };
   root.cityPick = i => { select(i); panGoal = T.MathUtils.clamp(buildings[i].x, -view.maxPan, view.maxPan); };
+
+  /* ---------- stepping inside a property ---------- */
+  const kit = { renderer, env: scene.environment, MAT, plaster, blobGeo, blobMat, calm, bucket, into, flush, slabGeo };
+  const loop = () => renderer.setAnimationLoop(inside ? inside.step : onScreen ? frame : null);
+  const leave = () => {
+    if (!busy) return;
+    const was = inside;
+    inside = null;
+    if (was) {
+      was.close();
+      root.prepend(canvas);
+      resize();
+    }
+    previous = 0;
+    renderer.shadowMap.needsUpdate = true;
+    diving = -1;
+    busy = false;
+    loop();
+    root.focus({ preventScroll: true });
+  };
+  const onClose = { request: () => { history.state && history.state.inside !== undefined ? history.back() : leave(); } };
+  addEventListener("popstate", () => leave());
+  async function enter(i) {
+    if (busy) return;
+    busy = true;
+    mouse = null; down = null;
+    canvas.style.cursor = "";
+    select(i);
+    const b = buildings[i], turn = PROPERTIES[i][5];
+    door.set(b.x + Math.sin(turn) * 0.9, 0.55, b.z + Math.cos(turn) * 0.9);
+    /* swing back to the front first, so the camera heads for the entrance and not a rear wall */
+    yawGoal = Math.round(yaw / (Math.PI * 2)) * Math.PI * 2;
+    diving = 1;
+    history.pushState({ inside: i }, "");
+    try {
+      root.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+      const [module] = await Promise.all([import("./interiors.js?v=1"), new Promise(done => setTimeout(done, calm ? 0 : 1500))]);
+      /* the visitor may have pressed Back while it was loading */
+      if (!busy || !history.state || history.state.inside !== i) return;
+      inside = module.open(kit, i, b.name, b.type, onClose);
+      if (window.__CITY_TEST) root.interior = inside;
+      loop();
+    } catch (e) {
+      console.warn("Interior unavailable", e);
+      onClose.request();
+    }
+  }
+  root.cityEnter = enter;
 
   /* ---------- the camera drone ---------- */
   const drone = new T.Group(), rotors = [];
@@ -1343,6 +1414,10 @@ export async function mount(root) {
     const my = mouse && !calm ? (mouse.clientY - r.top) / r.height - 0.5 : 0;
     tiltX += (mx - tiltX) * k * 0.35;
     tiltY += (my - tiltY) * k * 0.35;
+    if (diving) {
+      dive = calm ? (diving > 0 ? 1 : 0) : T.MathUtils.clamp(dive + diving * dt / 1.6, 0, 1);
+      if (dive === (diving > 0 ? 1 : 0)) { if (diving < 0) select(-1); diving = 0; }
+    }
     aim();
 
     buildings.forEach((b, i) => {
@@ -1391,14 +1466,16 @@ export async function mount(root) {
   resize();
   /* only draw while the scene is on screen */
   new IntersectionObserver(([e]) => {
+    onScreen = e.isIntersecting;
+    if (inside) return;
     previous = 0;
     renderer.shadowMap.needsUpdate = true;
-    renderer.setAnimationLoop(e.isIntersecting ? frame : null);
+    loop();
   }).observe(root);
   root.classList.add("ready");
 
   if (window.__CITY_TEST) root.city = {
-    step: frame, renderer, camera, select, buildings, people, kids, ball, signGroup, world, view,
+    step: frame, renderer, camera, select, enter, leave, buildings, people, kids, ball, signGroup, world, view,
     get ball_state() { return ballState; }, holdPoint, pan: v => { panGoal = pan = v; }
   };
 }
