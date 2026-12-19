@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="Hotel, resort and restaurant photography and film across India, plus listing, social and reel work for properties worldwide. Rooms, food and drink, drone and short films that help you get booked.">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://stillandstay.in/">
@@ -403,7 +404,7 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
 <div class="atmos" aria-hidden="true"><i class="a-sky"></i><i class="a-glow"></i><i class="a-stars"></i><i class="a-stars a-twinkle"></i><i class="a-cloud c1"></i><i class="a-cloud c2"></i><i class="a-cloud c3"></i><i class="a-rain"></i></div>
 <header id="hdr">
   <div class="wrap">
-    <a class="mark" href="#top" aria-label="Still and Stay, home">still <i>&amp;</i> stay</a>
+    <a class="mark" href="#top" aria-label="still &amp; stay, home">still <i>&amp;</i> stay</a>
     <nav aria-label="Main">
       <a href="#world" class="hide-sm"><span class="nav-long">hospitality </span>world</a>
       <a href="#work">work</a>
@@ -865,7 +866,7 @@ p.eyebrow.eyebrow{font-size:.8rem;line-height:1.6}
   </section>
 </main>
 
-<footer><div class="wrap"><span>© 2026 Still &amp; Stay</span><nav class="foot-work" aria-label="Case studies"><a href="/work/mountain-hotel/">Eden Hotel</a><a href="/work/nature-resort/">Nature Resort</a><a href="/work/nature-cafe/">Nature Café</a><a href="/work/namdong/">Namdong</a><a href="/work/voltey/">Voltey</a></nav><a href="#top">back to top ↑</a></div></footer>
+<footer><div class="wrap"><span>© 2026 Still &amp; Stay</span><nav class="foot-work" aria-label="Case studies"><a href="/work/mountain-hotel/">Eden Hotel</a><a href="/work/nature-resort/">Nature Resort</a><a href="/work/nature-cafe/">Nature Café</a><a href="/work/namdong/">Namdong</a><a href="/work/voltey/">Voltey</a></nav><a href="/privacy.html">Privacy</a><a href="#top">back to top ↑</a></div></footer>
 
 <div class="case" id="case" hidden role="dialog" aria-modal="true" aria-labelledby="case-title">
   <div class="case-bar"><div class="wrap"><button type="button" id="case-close">← all work</button><a class="mark" href="#top" id="case-home" style="font-size:1.2rem">still <i>&amp;</i> stay</a><button type="button" id="case-next-top">next →</button></div></div>
@@ -950,7 +951,7 @@ document.getElementById('enquiry').addEventListener('submit',function(e){
   /* frames row */
   const track=document.getElementById('track');
   FR.forEach(([pid,src,cap])=>{const p=byId(pid);const f=document.createElement('figure');f.className='frame';
-    f.innerHTML='<div class="ph"><img loading="lazy" src="'+src+'" alt="'+cap+', '+p.name+'" draggable="false"></div><figcaption><div><h3>'+cap+'</h3><p class="eyebrow">'+p.name+'</p></div><a class="more" href="/work/'+pid+'/">more</a></figcaption>';
+    f.innerHTML='<div class="ph"><img loading="lazy" src="'+src+'" alt="'+cap+', '+p.name+'" draggable="false"></div><figcaption><div><h3>'+cap+'</h3><p class="eyebrow">'+p.name+'</p></div><a class="more" href="/work/'+pid+'/" aria-label="More about '+p.name+'">more</a></figcaption>';
     f.querySelector('.more').onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();openCase(pid);};track.appendChild(f);});
   const step=()=>track.querySelector('.frame').offsetWidth+18;
   document.getElementById('tr-prev').onclick=()=>track.scrollBy({left:-step(),behavior:'smooth'});
@@ -1131,5 +1132,6 @@ document.getElementById('enquiry').addEventListener('submit',function(e){
   }
 })();
 </script>
+<script defer src="/analytics.js"></script>
 </body>
 </html>

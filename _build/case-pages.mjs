@@ -103,6 +103,7 @@ P.forEach((p, i) => {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${url}">
@@ -147,9 +148,10 @@ ${p.bts ? `      <section class="case-bts" aria-label="Behind the scenes film"><
     </div></section>
   </main>
   <div class="case-next"><div class="wrap"><a href="/work/${nx.id}/"><span class="eyebrow">Next project</span><h3>${nx.name}</h3></a></div></div>
-  <footer><div class="wrap"><span>© ${today.slice(0, 4)} Still &amp; Stay</span><a href="/">stillandstay.in</a></div></footer>
+  <footer><div class="wrap"><span>© ${today.slice(0, 4)} Still &amp; Stay</span><a href="/privacy.html">Privacy</a><a href="/">stillandstay.in</a></div></footer>
 </div>
 <script>document.addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&/\\.avif($|\\?)/.test(t.currentSrc||t.src)){t.src=(t.currentSrc||t.src).replace(".avif",".jpg");}},true);</script>
+<script defer src="/analytics.js"></script>
 </body>
 </html>
 `;
@@ -158,6 +160,7 @@ ${p.bts ? `      <section class="case-bts" aria-label="Behind the scenes film"><
   console.log('wrote', `work/${p.id}/index.html`, `(${p.g.length} photos)`);
 });
 
+urls.push(`${SITE}/privacy.html`);
 writeFileSync(join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}
