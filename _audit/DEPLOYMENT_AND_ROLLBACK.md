@@ -4,8 +4,8 @@
 GitHub Pages serves the `main` branch of `Sachingupta3421/stillandstay` at `stillandstay.in`. (The Pages settings could not be read from my access, so this is inferred from the `CNAME` file and the repo layout: confirm in repo Settings, Pages.) Anything merged to `main` becomes live.
 
 ## Backups
-- Git tag `backup-pre-audit-2026-12-19` on the original `main` commit.
-- A full archive of the original files was also made in my workspace (temporary).
+- The original site is commit `2385ee6` on `main` ("Whole page follows the time of day (#1)"). Git keeps it permanently, so you can always return to it.
+- I made a local tag and a full archive of the original files in my temporary workspace, but GitHub refused my push of the tag, so those do not exist on GitHub.
 - All work is on branch `audit/production-readiness`. `main` is untouched.
 
 ## To deploy (only when you approve)
@@ -17,7 +17,7 @@ GitHub Pages serves the `main` branch of `Sachingupta3421/stillandstay` at `stil
 
 ## To roll back
 - Easiest: on GitHub, open the merged pull request and press **Revert**, then merge the revert.
-- Or reset to the backup tag: `git checkout main && git revert -m 1 <merge-commit>` (or restore from tag `backup-pre-audit-2026-12-19`).
+- Or reset to the backup tag: `git checkout main && git revert -m 1 <merge-commit>` (or restore from commit `2385ee6`).
 - Analytics can be switched off at any time by emptying the two IDs in `analytics.js`.
 
 ## Monitoring (free, needs your accounts)
