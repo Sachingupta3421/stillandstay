@@ -1,6 +1,14 @@
 """Simple, dependency-free checks for the static site. Fails the build on real problems."""
 import glob, os, re, sys
 errors = []
+# The Bamboo SAA proposal was removed on purpose. Fail the build if it ever comes back.
+if os.path.exists('bamboo-saa'): errors.append('bamboo-saa/ must not exist (proposal was removed)')
+for root, dirs, files in os.walk('.'):
+    dirs[:] = [d for d in dirs if d not in ('.git', '_audit', '.github')]
+    for fn in files:
+        if fn.endswith(('.html', '.js', '.mjs', '.xml', '.txt')) and fn not in ('three.core.js', 'three.module.js'):
+            t = open(os.path.join(root, fn), encoding='utf-8', errors='ignore').read().lower()
+            if 'bamboo' in t or 'bamboosaa' in t: errors.append(f'{os.path.join(root, fn)}: mentions the removed Bamboo SAA proposal')
 pages = ['index.html', 'landing.html', 'privacy.html', '404.html'] + sorted(glob.glob('work/*/index.html'))
 for f in pages:
     s = open(f, encoding='utf-8').read()

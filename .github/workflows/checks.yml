@@ -3,18 +3,29 @@ on:
   pull_request:
   push:
     branches: [main]
+# Least privilege: this workflow can only read the repository.
 permissions:
   contents: read
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      # Actions are pinned to exact commits so a changed tag cannot alter what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Scan for committed secrets
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Check HTML basics, links and sitemap
+      - name: Check HTML basics, links, sitemap and removed pages
         run: python3 .github/scripts/check_site.py
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Check the published 3D scripts match their sources
+        run: |
+          sh _build/build-js.sh
+          git diff --exit-code -- city3d.js studio3d.js chunks || (echo "Published 3D scripts are out of date. Run: sh _build/build-js.sh" && exit 1)

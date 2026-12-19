@@ -1,5 +1,6 @@
 version: 2
 updates:
+  # Keeps the pinned GitHub Actions up to date (opens a pull request you can review).
   - package-ecosystem: github-actions
     directory: /
     schedule:
