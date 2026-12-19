@@ -1,28 +1,39 @@
 # Deployment and rollback
 
+**Nothing has been merged to `main` or deployed. DNS and hosting are untouched.** Everything below happens only after you approve.
+
 ## How the site is published
-GitHub Pages serves the `main` branch of `Sachingupta3421/stillandstay` at `stillandstay.in`. (The Pages settings could not be read from my access, so this is inferred from the `CNAME` file and the repo layout: confirm in repo Settings, Pages.) Anything merged to `main` becomes live.
+GitHub Pages serves the `main` branch of `Sachingupta3421/stillandstay` at `stillandstay.in` (inferred from the `CNAME` file; the Pages settings were not readable from my access, so confirm in repo Settings, Pages). Anything merged to `main` becomes live within minutes.
 
 ## Backups
-- The original site is commit `2385ee6` on `main` ("Whole page follows the time of day (#1)"). Git keeps it permanently, so you can always return to it.
-- I made a local tag and a full archive of the original files in my temporary workspace, but GitHub refused my push of the tag, so those do not exist on GitHub.
-- All work is on branch `audit/production-readiness`. `main` is untouched.
+- The original site is commit `2385ee6` on `main`. Git keeps it permanently.
+- A local tag exists only in my workspace (GitHub refused the tag push), so the commit id above is the backup.
+- All work is on branch `audit/production-readiness`.
+
+## Before deploying: decide
+1. Case-page generator (A6): leave as is (recommended) or re-generate.
+2. `landing.html`: index it or not (A12).
+3. Optional: GA4/Clarity IDs now or in a second deploy. With empty IDs the site sets no cookies and loads no analytics, so deploying first is the safest order.
 
 ## To deploy (only when you approve)
-1. Review the branch diff on GitHub (open a pull request from `audit/production-readiness`).
-2. Wait for the automatic "Site checks" run to go green.
-3. Optional preview: nothing happens to analytics until you add IDs, so the deploy is low-risk.
-4. Merge the pull request. GitHub Pages publishes within a few minutes.
-5. Afterwards: open the live site, check the home, a case page, `/privacy.html` and a made-up URL (should show the new 404 page).
+1. Open a pull request from `audit/production-readiness` into `main` (compare link in the final message). Review the diff.
+2. Wait for the \"Site checks\" run to be green (first real run: not yet seen).
+3. Merge. GitHub Pages publishes in a few minutes. (Cached copies of the old scripts are avoided because the new files have new names/version numbers.)
+4. Post-deploy checks (I can run them if you ask and my network allows; otherwise you can):
+   - `curl -s -o /dev/null -w "%{http_code}\n" https://stillandstay.in/bamboo-saa/` should print **404**.
+   - `curl -sI https://stillandstay.in/` should show `HTTP/2 200`; `curl -sI http://stillandstay.in/` should redirect to https.
+   - Open the home page: 3D city loads, a hotel interior opens, fonts look as before, a project opens and closes, the \"Privacy\" page opens, and a made-up URL shows the new 404 page.
+   - Run PageSpeed Insights on the home page and one case page and compare with PERFORMANCE_REPORT.md.
+   - In Google Search Console (after verification), submit the sitemap and, if the Bamboo URL was ever indexed, request its removal.
 
 ## To roll back
-- Easiest: on GitHub, open the merged pull request and press **Revert**, then merge the revert.
-- Or reset to the backup tag: `git checkout main && git revert -m 1 <merge-commit>` (or restore from commit `2385ee6`).
+- Easiest: on GitHub open the merged pull request, press **Revert**, merge the revert. Site returns to the previous state within minutes.
+- Or from the command line: `git revert -m 1 <merge-commit>` and push; or restore the files from commit `2385ee6`.
 - Analytics can be switched off at any time by emptying the two IDs in `analytics.js`.
+- Note: rolling back brings the Bamboo page back (it is in the old commit). Re-delete it if that happens.
 
 ## Monitoring (free, needs your accounts)
-- **Uptime:** UptimeRobot or Better Stack free plan, monitor `https://stillandstay.in/` every 5 minutes.
-- **Error monitoring:** a static site has no server errors. Browser errors can be seen in Clarity once it is enabled.
-- **Dependency alerts:** enable Dependabot alerts in repo Settings, Code security (not enabled today).
-- **Secret scanning:** already enabled by GitHub. The new CI also runs gitleaks.
-- **Automated checks:** the new workflow runs on every push and pull request. (It has not yet run on GitHub: I will see its first result after the branch is pushed.)
+- Uptime: UptimeRobot or Better Stack free plan, monitor `https://stillandstay.in/` every 5 minutes.
+- Browser errors: visible in Clarity once enabled.
+- Secret scanning: enabled by GitHub; CI also runs gitleaks. Dependabot checks the pinned GitHub Actions weekly.
+- Automated checks run on every push and pull request.

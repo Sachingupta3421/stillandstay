@@ -1,21 +1,25 @@
 # Changelog (branch `audit/production-readiness`)
 
-Added
-- `analytics.js`: consent-gated GA4 + Clarity loader and privacy-safe event tracking. Inactive until IDs are set.
-- `privacy.html`: privacy page, with a "change my cookie choice" control. Needs legal review.
-- `404.html`: friendly not-found page (noindex).
-- `.github/workflows/checks.yml`: on every push/PR, a secret scan (gitleaks) and a site check.
-- `.github/scripts/check_site.py`: checks titles, descriptions, one `<h1>`, image alt text, `rel="noopener"`, local links and sitemap targets.
-- `.github/dependabot.yml`: weekly update checks for the GitHub Actions used.
-- `_audit/`: these reports (underscore folders are not published by GitHub Pages).
+## Removed
+- `bamboo-saa/` (the Bamboo Saa proposal), merged from branch `remove-bamboo-saa`. A CI guard blocks its return.
 
-Changed
-- All pages: `referrer` policy meta tag, `analytics.js` script tag, "Privacy" link in the footer (not on the private `bamboo-saa` page).
-- `index.html`: accessible name of the logo link now matches the visible text; project "more" links now say which project in their screen-reader label.
-- `landing.html`: Open Graph and Twitter share tags.
-- `bamboo-saa/index.html`: `rel="noopener"` on new-tab links.
+## Added
+- `analytics.js`: consent-gated GA4 + Clarity loader with privacy-safe events. Inactive until IDs are set. v2: consent withdrawal stops tracking immediately (also on the current page), clears analytics cookies, no duplicate events, only UTM parameters are passed to Google, referrer is origin-only, whitelisted event parameters.
+- `privacy.html` (needs legal review), `404.html` (noindex).
+- `fonts/`: self-hosted Bodoni Moda (normal + italic, optical size) and Jost, with licences.
+- `_src/` (readable Three.js and scene sources) and `_build/build-js.sh` (esbuild 0.25.0) producing `city3d.js`, `studio3d.js` and `chunks/`.
+- `.github/workflows/checks.yml`: secret scan, site check (including the Bamboo guard), and a check that the 3D bundle matches its sources. Actions pinned to commits, `permissions: contents: read`.
+- `.github/scripts/check_site.py`, `.github/dependabot.yml`.
+- `_audit/`: these reports (underscore folders are not published).
+
+## Changed
+- All pages: `referrer` meta tag, `analytics.js` tag, footer "Privacy" link, Google Fonts links replaced by self-hosted fonts (two preloaded).
+- `index.html`: logo aria-label, "more" links labelled per project, enquiry form marked for Clarity masking, 3D preloads replaced by one shared chunk, new bundle file names and version numbers (`city3d.js?v=13`, `studio3d.js?v=7`).
+- "Hour by hour" story (home and 5 case pages): only the heading fades when inactive; text stays readable (contrast fix).
+- Case pages: navigation landmarks on top bar and next-project block.
+- `landing.html`: Open Graph and Twitter tags.
 - `sitemap.xml`: added `/privacy.html`.
-- `_build/case-pages.mjs`: same changes as the case pages, plus the privacy URL, so a future rebuild keeps them. (Do not rebuild yet: see A6.)
+- `_build/case-pages.mjs`: same changes as the case pages. Not run (see A6).
 
-Not changed (on purpose)
-- Design, copy, typography, animations, 3D scenes, images, videos, the enquiry form behaviour.
+## Not changed (on purpose)
+Design, copy, typography, animations, 3D scenes, photography, videos, the enquiry form behaviour, DNS, hosting, `main`.
